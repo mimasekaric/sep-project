@@ -1,0 +1,59 @@
+# parking-gateway - online parking system API gateway
+# Runs ONLY over HTTPS. Certificates come from certs/out (see certs/generate-certs.sh).
+# Secrets are never stored here: they come from environment variables (docker compose)
+# or, when started from the IDE, from the repo-root .env file imported below.
+spring:
+  application:
+    name: parking-gateway
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+      - optional:file:../../../.env[.properties]
+  ssl:
+    bundle:
+      jks:
+        sep:
+          keystore:
+            location: file:${CERTS_DIR}/parking-gateway/parking-gateway.p12
+            password: ${KEYSTORE_PASSWORD}
+            type: PKCS12
+          truststore:
+            location: file:${CERTS_DIR}/truststore.p12
+            password: ${TRUSTSTORE_PASSWORD}
+            type: PKCS12
+  http:
+    clients:
+      ssl:
+        bundle: sep
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            ssl:
+              ssl-bundle: sep
+          routes:
+            - id: user-service
+              uri: ${USER_SERVICE_URL:https://localhost:8081}
+              predicates:
+                - Path=/api/auth/**,/api/users/**
+            - id: parking-service
+              uri: ${PARKING_SERVICE_URL:https://localhost:8082}
+              predicates:
+                - Path=/api/parking/**,/api/psp-webhook/**
+
+server:
+  port: 8080
+  ssl:
+    bundle: sep
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never

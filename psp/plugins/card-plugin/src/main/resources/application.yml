@@ -1,0 +1,70 @@
+# card-plugin - PSP card payment plug-in
+# Runs ONLY over HTTPS. Certificates come from certs/out (see certs/generate-certs.sh).
+# Secrets are never stored here: they come from environment variables (docker compose)
+# or, when started from the IDE, from the repo-root .env file imported below.
+spring:
+  application:
+    name: card-plugin
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+      - optional:file:../../../.env[.properties]
+  ssl:
+    bundle:
+      jks:
+        sep:
+          keystore:
+            location: file:${CERTS_DIR}/card-plugin/card-plugin.p12
+            password: ${KEYSTORE_PASSWORD}
+            type: PKCS12
+          truststore:
+            location: file:${CERTS_DIR}/truststore.p12
+            password: ${TRUSTSTORE_PASSWORD}
+            type: PKCS12
+  http:
+    clients:
+      ssl:
+        bundle: sep
+
+server:
+  port: 9011
+  ssl:
+    bundle: sep
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:https://localhost:8761/eureka/}
+    tls:
+      enabled: true
+      key-store: file:${CERTS_DIR}/card-plugin/card-plugin.p12
+      key-store-password: ${KEYSTORE_PASSWORD}
+      key-password: ${KEYSTORE_PASSWORD}
+      key-store-type: PKCS12
+      trust-store: file:${CERTS_DIR}/truststore.p12
+      trust-store-password: ${TRUSTSTORE_PASSWORD}
+      trust-store-type: PKCS12
+  instance:
+    # Registered by host name (not IP) so that TLS host name verification matches the certificate SAN
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    instance-id: ${eureka.instance.hostname}:${spring.application.name}:${server.port}
+    non-secure-port-enabled: false
+    secure-port-enabled: true
+    secure-port: ${server.port}
+    home-page-url: https://${eureka.instance.hostname}:${server.port}/
+    status-page-url: https://${eureka.instance.hostname}:${server.port}/actuator/info
+    health-check-url: https://${eureka.instance.hostname}:${server.port}/actuator/health
+    metadata-map:
+      # transaction-service discovers available payment plug-ins by this key
+      payment-method: CARD

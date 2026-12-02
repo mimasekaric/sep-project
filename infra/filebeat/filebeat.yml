@@ -1,0 +1,35 @@
+# Collects the logs of SEP containers (label sep_logging=ecs). The services already log JSON in the
+# Elastic Common Schema (ECS), so every line is parsed as JSON and indexed as is.
+
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      templates:
+        - condition:
+            equals:
+              docker.container.labels.sep_logging: "ecs"
+          config:
+            - type: filestream
+              id: "sep-${data.docker.container.id}"
+              paths:
+                - /var/lib/docker/containers/${data.docker.container.id}/*.log
+              parsers:
+                - container: ~
+                - ndjson:
+                    target: ""
+                    overwrite_keys: true
+                    expand_keys: true
+                    # lines printed before Spring logging starts (e.g. "Picked up JAVA_TOOL_OPTIONS") are not JSON
+                    ignore_decoding_error: true
+
+processors:
+  - add_docker_metadata: ~
+
+# TODO (security phase): use a dedicated user with write-only privileges instead of "elastic"
+output.elasticsearch:
+  hosts: ["https://elasticsearch:9200"]
+  username: "elastic"
+  password: "${ELASTIC_PASSWORD}"
+  ssl.certificate_authorities: ["/usr/share/filebeat/certs/ca.crt"]
+
+logging.level: warning

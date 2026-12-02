@@ -1,0 +1,139 @@
+# Online parking system: gateway, user and parking services, frontend and databases.
+# Started from the repo root through docker-compose.yml (include). Paths are relative to this file.
+
+x-spring-env: &spring-env
+  CERTS_DIR: /certs
+  KEYSTORE_PASSWORD: ${KEYSTORE_PASSWORD}
+  TRUSTSTORE_PASSWORD: ${TRUSTSTORE_PASSWORD}
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+  JAVA_TOOL_OPTIONS: -XX:+UseSerialGC -Xms32m -Xmx192m -Xss512k
+
+x-spring-build: &spring-build
+  context: ..
+  dockerfile: infra/docker/spring.Dockerfile
+
+services:
+  user-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: user_db
+      POSTGRES_USER: user_service
+      POSTGRES_PASSWORD: ${USER_DB_PASSWORD}
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user_service -d user_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  parking-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: parking_db
+      POSTGRES_USER: parking_service
+      POSTGRES_PASSWORD: ${PARKING_DB_PASSWORD}
+    volumes:
+      - parking-db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parking_service -d parking_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  user-service:
+    restart: unless-stopped
+    labels:
+      sep_logging: ecs
+    build:
+      <<: *spring-build
+      args:
+        MODULE: parking/user-service
+    image: sep/user-service
+    environment:
+      <<: *spring-env
+      DB_HOST: user-db
+      DB_PORT: 5432
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD}
+    volumes:
+      - ../certs/out/user-service:/certs/user-service:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "8081:8081"
+    depends_on:
+      user-db:
+        condition: service_healthy
+
+  parking-service:
+    restart: unless-stopped
+    labels:
+      sep_logging: ecs
+    build:
+      <<: *spring-build
+      args:
+        MODULE: parking/parking-service
+    image: sep/parking-service
+    environment:
+      <<: *spring-env
+      DB_HOST: parking-db
+      DB_PORT: 5432
+      PARKING_DB_PASSWORD: ${PARKING_DB_PASSWORD}
+      PSP_URL: https://psp-gateway:9000
+    volumes:
+      - ../certs/out/parking-service:/certs/parking-service:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "8082:8082"
+    depends_on:
+      parking-db:
+        condition: service_healthy
+
+  parking-gateway:
+    restart: unless-stopped
+    labels:
+      sep_logging: ecs
+    build:
+      <<: *spring-build
+      args:
+        MODULE: parking/parking-gateway
+    image: sep/parking-gateway
+    environment:
+      <<: *spring-env
+      USER_SERVICE_URL: https://user-service:8081
+      PARKING_SERVICE_URL: https://parking-service:8082
+    volumes:
+      - ../certs/out/parking-gateway:/certs/parking-gateway:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "8080:8080"
+
+  parking-frontend:
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: infra/docker/angular.Dockerfile
+      args:
+        APP_PATH: parking/parking-frontend
+        APP_NAME: parking-frontend
+    image: sep/parking-frontend
+    environment:
+      APP_NAME: parking-frontend
+      APP_PORT: "4200"
+      API_HOST: parking-gateway
+      API_PORT: "8080"
+    volumes:
+      - ../certs/out/parking-frontend:/certs:ro
+    ports:
+      - "4200:4200"
+    depends_on:
+      - parking-gateway
+
+volumes:
+  user-db-data:
+  parking-db-data:

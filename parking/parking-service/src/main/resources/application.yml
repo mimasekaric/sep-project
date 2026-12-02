@@ -1,0 +1,55 @@
+# parking-service - zones, vehicles, orders, sessions
+# Runs ONLY over HTTPS. Certificates come from certs/out (see certs/generate-certs.sh).
+# Secrets are never stored here: they come from environment variables (docker compose)
+# or, when started from the IDE, from the repo-root .env file imported below.
+spring:
+  application:
+    name: parking-service
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+      - optional:file:../../../.env[.properties]
+  ssl:
+    bundle:
+      jks:
+        sep:
+          keystore:
+            location: file:${CERTS_DIR}/parking-service/parking-service.p12
+            password: ${KEYSTORE_PASSWORD}
+            type: PKCS12
+          truststore:
+            location: file:${CERTS_DIR}/truststore.p12
+            password: ${TRUSTSTORE_PASSWORD}
+            type: PKCS12
+  http:
+    clients:
+      ssl:
+        bundle: sep
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5434}/parking_db
+    username: parking_service
+    password: ${PARKING_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    # db/migration = schema, db/seed = development test data (README "Test data").
+    # Without test data (e.g. production): FLYWAY_LOCATIONS=classpath:db/migration
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/seed}
+
+server:
+  port: 8082
+  ssl:
+    bundle: sep
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never

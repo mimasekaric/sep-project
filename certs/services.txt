@@ -1,0 +1,35 @@
+# Certificate inventory (PCI DSS 4.2.1.1): one TLS certificate per component.
+# Format: <name> [extra DNS names...]
+# Every certificate also gets: DNS:<name>, DNS:localhost, DNS:host.docker.internal, IP:127.0.0.1
+# plus EXTRA_SANS from .env (machine IPs when running on 2 computers).
+# Keys are generated into certs/out/<name>/ and are never committed.
+
+# --- Online parking system ---
+parking-gateway
+user-service
+parking-service
+parking-frontend
+
+# --- PSP ---
+eureka-server
+psp-gateway
+client-service
+transaction-service      transaction-service-1 transaction-service-2 transaction-service-3
+notification-service
+status-check-service
+card-plugin
+qr-plugin
+paypal-plugin
+crypto-plugin
+psp-checkout
+psp-dashboard
+rabbitmq
+
+# --- Bank (acquirer) ---
+bank-service
+bank-frontend
+
+# --- Logging (ELK) ---
+elasticsearch
+kibana
+filebeat

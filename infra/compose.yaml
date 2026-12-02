@@ -1,0 +1,107 @@
+# Centralized logging (ELK): Elasticsearch + Kibana + Filebeat. PCI DSS 10 - audit trail of all services.
+#
+# Not started by default (needs ~2-3 GB of extra RAM):
+#   docker compose --profile logging up -d
+# Kibana: https://localhost:5601  (user: elastic, password: ELASTIC_PASSWORD from .env)
+#
+# Filebeat reads the JSON (ECS) logs of every container labelled "sep_logging: ecs" and sends them over TLS.
+
+services:
+  elasticsearch:
+    profiles: [logging]
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "true"
+      xpack.security.http.ssl.key: certs/elasticsearch.key
+      xpack.security.http.ssl.certificate: certs/elasticsearch.crt
+      xpack.security.http.ssl.certificate_authorities: certs/ca.crt
+      xpack.license.self_generated.type: basic
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - ../certs/out/elasticsearch:/usr/share/elasticsearch/config/certs:ro
+      - es-data:/usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1:9200:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s --cacert config/certs/ca.crt https://localhost:9200 | grep -q 'missing authentication credentials'"]
+      interval: 10s
+      timeout: 10s
+      retries: 60
+
+  # One-shot init container: sets the password of the built-in kibana_system user and EXITS with code 0.
+  # "Exited (0)" in docker compose ps / Docker Desktop is the expected state, not an error.
+  elasticsearch-init:
+    profiles: [logging]
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    restart: "no"
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      KIBANA_PASSWORD: ${KIBANA_PASSWORD}
+    volumes:
+      - ../certs/out/elasticsearch/ca.crt:/certs/ca.crt:ro
+    command:
+      - bash
+      - -c
+      - |
+        until curl -s -X POST --cacert /certs/ca.crt -u "elastic:$${ELASTIC_PASSWORD}" \
+          -H "Content-Type: application/json" \
+          -d "{\"password\":\"$${KIBANA_PASSWORD}\"}" \
+          https://elasticsearch:9200/_security/user/kibana_system/_password | grep -q "^{}"; do
+          echo "waiting for elasticsearch..."; sleep 5
+        done
+        echo "kibana_system password set"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  kibana:
+    profiles: [logging]
+    image: docker.elastic.co/kibana/kibana:${ELASTIC_VERSION}
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: https://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_PASSWORD}
+      ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES: config/certs/ca.crt
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CERTIFICATE: config/certs/kibana.crt
+      SERVER_SSL_KEY: config/certs/kibana.key
+      SERVER_PUBLICBASEURL: https://localhost:5601
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+      XPACK_SECURITY_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+      XPACK_REPORTING_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+    volumes:
+      - ../certs/out/kibana:/usr/share/kibana/config/certs:ro
+      - kibana-data:/usr/share/kibana/data
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      elasticsearch-init:
+        condition: service_completed_successfully
+
+  filebeat:
+    profiles: [logging]
+    image: docker.elastic.co/beats/filebeat:${ELASTIC_VERSION}
+    restart: unless-stopped
+    user: root                               # needs to read the Docker log files
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+    volumes:
+      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ../certs/out/filebeat:/usr/share/filebeat/certs:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat-data:/usr/share/filebeat/data
+    depends_on:
+      elasticsearch-init:
+        condition: service_completed_successfully
+
+volumes:
+  es-data:
+  kibana-data:
+  filebeat-data:

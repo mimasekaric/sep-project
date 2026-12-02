@@ -1,0 +1,57 @@
+# eureka-server - PSP service registry
+# Runs ONLY over HTTPS. Certificates come from certs/out (see certs/generate-certs.sh).
+# Secrets are never stored here: they come from environment variables (docker compose)
+# or, when started from the IDE, from the repo-root .env file imported below.
+spring:
+  application:
+    name: eureka-server
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+      - optional:file:../../../.env[.properties]
+  ssl:
+    bundle:
+      jks:
+        sep:
+          keystore:
+            location: file:${CERTS_DIR}/eureka-server/eureka-server.p12
+            password: ${KEYSTORE_PASSWORD}
+            type: PKCS12
+          truststore:
+            location: file:${CERTS_DIR}/truststore.p12
+            password: ${TRUSTSTORE_PASSWORD}
+            type: PKCS12
+  http:
+    clients:
+      ssl:
+        bundle: sep
+
+server:
+  port: 8761
+  ssl:
+    bundle: sep
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+eureka:
+  instance:
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    non-secure-port-enabled: false
+    secure-port-enabled: true
+    secure-port: ${server.port}
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+    service-url:
+      # Points to itself (same host name), so the server does not treat the default
+      # http://localhost:8761 as a peer and try to replicate to it over plain HTTP
+      defaultZone: https://${eureka.instance.hostname}:${server.port}/eureka/

@@ -1,0 +1,84 @@
+# psp-gateway - PSP API gateway
+# Runs ONLY over HTTPS. Certificates come from certs/out (see certs/generate-certs.sh).
+# Secrets are never stored here: they come from environment variables (docker compose)
+# or, when started from the IDE, from the repo-root .env file imported below.
+spring:
+  application:
+    name: psp-gateway
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+      - optional:file:../../../.env[.properties]
+  ssl:
+    bundle:
+      jks:
+        sep:
+          keystore:
+            location: file:${CERTS_DIR}/psp-gateway/psp-gateway.p12
+            password: ${KEYSTORE_PASSWORD}
+            type: PKCS12
+          truststore:
+            location: file:${CERTS_DIR}/truststore.p12
+            password: ${TRUSTSTORE_PASSWORD}
+            type: PKCS12
+  http:
+    clients:
+      ssl:
+        bundle: sep
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            ssl:
+              ssl-bundle: sep
+          routes:
+            # lb:// = resolved through Eureka; instances register their secure port, so calls go over https
+            - id: transaction-service
+              uri: lb://transaction-service
+              predicates:
+                - Path=/api/payments/**,/api/checkout/**
+            - id: client-service
+              uri: lb://client-service
+              predicates:
+                - Path=/api/clients/**,/api/auth/**,/api/admin/**
+
+server:
+  port: 9000
+  ssl:
+    bundle: sep
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:https://localhost:8761/eureka/}
+    tls:
+      enabled: true
+      key-store: file:${CERTS_DIR}/psp-gateway/psp-gateway.p12
+      key-store-password: ${KEYSTORE_PASSWORD}
+      key-password: ${KEYSTORE_PASSWORD}
+      key-store-type: PKCS12
+      trust-store: file:${CERTS_DIR}/truststore.p12
+      trust-store-password: ${TRUSTSTORE_PASSWORD}
+      trust-store-type: PKCS12
+  instance:
+    # Registered by host name (not IP) so that TLS host name verification matches the certificate SAN
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    instance-id: ${eureka.instance.hostname}:${spring.application.name}:${server.port}
+    non-secure-port-enabled: false
+    secure-port-enabled: true
+    secure-port: ${server.port}
+    home-page-url: https://${eureka.instance.hostname}:${server.port}/
+    status-page-url: https://${eureka.instance.hostname}:${server.port}/actuator/info
+    health-check-url: https://${eureka.instance.hostname}:${server.port}/actuator/health

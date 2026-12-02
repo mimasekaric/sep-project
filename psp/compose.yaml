@@ -1,0 +1,327 @@
+# PSP: registry, gateway, core services, payment plug-ins, RabbitMQ, frontends and databases.
+# Started from the repo root through docker-compose.yml (include). Paths are relative to this file.
+
+x-spring-env: &spring-env
+  CERTS_DIR: /certs
+  KEYSTORE_PASSWORD: ${KEYSTORE_PASSWORD}
+  TRUSTSTORE_PASSWORD: ${TRUSTSTORE_PASSWORD}
+  EUREKA_URL: https://eureka-server:8761/eureka/
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+  JAVA_TOOL_OPTIONS: -XX:+UseSerialGC -Xms32m -Xmx192m -Xss512k
+
+x-spring-service: &spring-service
+  restart: unless-stopped
+  labels:
+    sep_logging: ecs          # collected by Filebeat (profile "logging")
+  depends_on:
+    eureka-server:
+      condition: service_healthy
+
+x-spring-build: &spring-build
+  context: ..
+  dockerfile: infra/docker/spring.Dockerfile
+
+services:
+  # ------------------------------------------------------------------ infrastructure
+  client-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: client_db
+      POSTGRES_USER: client_service
+      POSTGRES_PASSWORD: ${CLIENT_DB_PASSWORD}
+    volumes:
+      - client-db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5435:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U client_service -d client_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  transaction-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: transaction_db
+      POSTGRES_USER: transaction_service
+      POSTGRES_PASSWORD: ${TRANSACTION_DB_PASSWORD}
+    volumes:
+      - transaction-db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5436:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U transaction_service -d transaction_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - ../infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/10-defaults.conf:ro
+      - ../certs/out/rabbitmq:/certs:ro
+      - rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:5671:5671"
+      - "127.0.0.1:15671:15671"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  eureka-server:
+    restart: unless-stopped
+    labels:
+      sep_logging: ecs
+    build:
+      <<: *spring-build
+      args:
+        MODULE: psp/eureka-server
+    image: sep/eureka-server
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: eureka-server
+    volumes:
+      - ../certs/out/eureka-server:/certs/eureka-server:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 8761 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      start_period: 10s
+      retries: 30
+
+  # ------------------------------------------------------------------ PSP core
+  psp-gateway:
+    <<: *spring-service
+    build:
+      <<: *spring-build
+      args:
+        MODULE: psp/psp-gateway
+    image: sep/psp-gateway
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: psp-gateway
+    volumes:
+      - ../certs/out/psp-gateway:/certs/psp-gateway:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "9000:9000"
+
+  client-service:
+    <<: *spring-service
+    build:
+      <<: *spring-build
+      args:
+        MODULE: psp/client-service
+    image: sep/client-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: client-service
+      DB_HOST: client-db
+      DB_PORT: 5432
+      CLIENT_DB_PASSWORD: ${CLIENT_DB_PASSWORD}
+    volumes:
+      - ../certs/out/client-service:/certs/client-service:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "9001:9001"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      client-db:
+        condition: service_healthy
+
+  transaction-service:
+    <<: *spring-service
+    build:
+      <<: *spring-build
+      args:
+        MODULE: psp/transaction-service
+    image: sep/transaction-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: transaction-service
+      DB_HOST: transaction-db
+      DB_PORT: 5432
+      TRANSACTION_DB_PASSWORD: ${TRANSACTION_DB_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+    volumes:
+      - ../certs/out/transaction-service:/certs/transaction-service:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "9002:9002"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      transaction-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  notification-service:
+    <<: *spring-service
+    build:
+      <<: *spring-build
+      args:
+        MODULE: psp/notification-service
+    image: sep/notification-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: notification-service
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+    volumes:
+      - ../certs/out/notification-service:/certs/notification-service:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "9003:9003"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  status-check-service:
+    <<: *spring-service
+    build:
+      <<: *spring-build
+      args:
+        MODULE: psp/status-check-service
+    image: sep/status-check-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: status-check-service
+    volumes:
+      - ../certs/out/status-check-service:/certs/status-check-service:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "9004:9004"
+
+  # ------------------------------------------------------------------ payment plug-ins
+  card-plugin:
+    <<: *spring-service
+    build:
+      <<: *spring-build
+      args:
+        MODULE: psp/plugins/card-plugin
+    image: sep/card-plugin
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: card-plugin
+      BANK_URL: https://bank-service:7000
+    volumes:
+      - ../certs/out/card-plugin:/certs/card-plugin:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "9011:9011"
+
+  qr-plugin:
+    <<: *spring-service
+    build:
+      <<: *spring-build
+      args:
+        MODULE: psp/plugins/qr-plugin
+    image: sep/qr-plugin
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: qr-plugin
+      BANK_URL: https://bank-service:7000
+    volumes:
+      - ../certs/out/qr-plugin:/certs/qr-plugin:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "9012:9012"
+
+  paypal-plugin:
+    <<: *spring-service
+    build:
+      <<: *spring-build
+      args:
+        MODULE: psp/plugins/paypal-plugin
+    image: sep/paypal-plugin
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: paypal-plugin
+    volumes:
+      - ../certs/out/paypal-plugin:/certs/paypal-plugin:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "9013:9013"
+
+  crypto-plugin:
+    <<: *spring-service
+    build:
+      <<: *spring-build
+      args:
+        MODULE: psp/plugins/crypto-plugin
+    image: sep/crypto-plugin
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: crypto-plugin
+    volumes:
+      - ../certs/out/crypto-plugin:/certs/crypto-plugin:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "9014:9014"
+
+  # ------------------------------------------------------------------ frontends
+  psp-checkout:
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: infra/docker/angular.Dockerfile
+      args:
+        APP_PATH: psp/psp-checkout
+        APP_NAME: psp-checkout
+    image: sep/psp-checkout
+    environment:
+      APP_NAME: psp-checkout
+      APP_PORT: "4201"
+      API_HOST: psp-gateway
+      API_PORT: "9000"
+    volumes:
+      - ../certs/out/psp-checkout:/certs:ro
+    ports:
+      - "4201:4201"
+    depends_on:
+      - psp-gateway
+
+  psp-dashboard:
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: infra/docker/angular.Dockerfile
+      args:
+        APP_PATH: psp/psp-dashboard
+        APP_NAME: psp-dashboard
+    image: sep/psp-dashboard
+    environment:
+      APP_NAME: psp-dashboard
+      APP_PORT: "4202"
+      API_HOST: psp-gateway
+      API_PORT: "9000"
+    volumes:
+      - ../certs/out/psp-dashboard:/certs:ro
+    ports:
+      - "4202:4202"
+    depends_on:
+      - psp-gateway
+
+volumes:
+  client-db-data:
+  transaction-db-data:
+  rabbitmq-data:

@@ -1,0 +1,12 @@
+# Build context is the repo root; keep it small and never ship secrets into images
+.git
+.idea
+.vscode
+**/target
+**/node_modules
+**/dist
+**/.angular
+certs/out
+.env
+docs
+*.md

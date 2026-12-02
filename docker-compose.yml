@@ -1,0 +1,16 @@
+# Whole system. Run from the repo root (reads .env from here):
+#   docker compose up -d --build                  # parking + PSP + bank
+#   docker compose --profile logging up -d        # + ELK (Elasticsearch, Kibana, Filebeat)
+#
+# Every system has its own compose file, so later it can be started on a different machine.
+name: sep
+
+include:
+  - path: psp/compose.yaml
+    env_file: .env
+  - path: parking/compose.yaml
+    env_file: .env
+  - path: bank/compose.yaml
+    env_file: .env
+  - path: infra/compose.yaml
+    env_file: .env

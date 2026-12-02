@@ -1,0 +1,73 @@
+# Acquirer bank: bank-service, payment form frontend and database.
+# Started from the repo root through docker-compose.yml (include). Paths are relative to this file.
+
+services:
+  bank-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bank_db
+      POSTGRES_USER: bank_service
+      POSTGRES_PASSWORD: ${BANK_DB_PASSWORD}
+    volumes:
+      - bank-db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5437:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bank_service -d bank_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  bank-service:
+    restart: unless-stopped
+    labels:
+      sep_logging: ecs
+    build:
+      context: ..
+      dockerfile: infra/docker/spring.Dockerfile
+      args:
+        MODULE: bank/bank-service
+    image: sep/bank-service
+    environment:
+      CERTS_DIR: /certs
+      KEYSTORE_PASSWORD: ${KEYSTORE_PASSWORD}
+      TRUSTSTORE_PASSWORD: ${TRUSTSTORE_PASSWORD}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      JAVA_TOOL_OPTIONS: -XX:+UseSerialGC -Xms32m -Xmx192m -Xss512k
+      DB_HOST: bank-db
+      DB_PORT: 5432
+      BANK_DB_PASSWORD: ${BANK_DB_PASSWORD}
+      PAN_HMAC_KEY: ${PAN_HMAC_KEY}
+    volumes:
+      - ../certs/out/bank-service:/certs/bank-service:ro
+      - ../certs/out/truststore.p12:/certs/truststore.p12:ro
+    ports:
+      - "7000:7000"
+    depends_on:
+      bank-db:
+        condition: service_healthy
+
+  bank-frontend:
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: infra/docker/angular.Dockerfile
+      args:
+        APP_PATH: bank/bank-frontend
+        APP_NAME: bank-frontend
+    image: sep/bank-frontend
+    environment:
+      APP_NAME: bank-frontend
+      APP_PORT: "4203"
+      API_HOST: bank-service
+      API_PORT: "7000"
+    volumes:
+      - ../certs/out/bank-frontend:/certs:ro
+    ports:
+      - "4203:4203"
+    depends_on:
+      - bank-service
+
+volumes:
+  bank-db-data:

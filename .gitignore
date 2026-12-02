@@ -1,0 +1,41 @@
+# --- Secrets & generated certificates (never commit) ---
+.env
+certs/out/
+*.p12
+*.jks
+*.key
+*.pem
+*.crt
+!certs/**/*.example
+
+# --- Java / Maven ---
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+HELP.md
+
+# --- Angular / Node ---
+node_modules/
+dist/
+.angular/
+coverage/
+npm-debug.log*
+
+# --- IDEs ---
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/*
+!.vscode/extensions.json
+.classpath
+.project
+.settings/
+.factorypath
+.apt_generated
+.sts4-cache
+
+# --- OS ---
+.DS_Store
+Thumbs.db

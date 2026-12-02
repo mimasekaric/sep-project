@@ -1,0 +1,48 @@
+# nginx for one Angular frontend (values come from environment variables, see the compose files):
+#   APP_NAME  - frontend name, also the name of its certificate files in /certs
+#   APP_PORT  - HTTPS port
+#   API_HOST / API_PORT - backend that /api is proxied to (gateway or bank-service), over HTTPS
+#
+# The browser talks to one origin only (no CORS). Both hops are TLS and the backend certificate is
+# verified against our CA.
+
+server {
+    listen ${APP_PORT} ssl;
+    http2 on;
+    server_name localhost ${APP_NAME};
+
+    ssl_certificate     /certs/${APP_NAME}-chain.crt;
+    ssl_certificate_key /certs/${APP_NAME}.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options    "nosniff" always;
+    add_header X-Frame-Options           "DENY" always;
+    add_header Referrer-Policy           "no-referrer" always;
+
+    root  /usr/share/nginx/html;
+    index index.html;
+
+    # Resolve the backend through Docker DNS at request time (not only at startup),
+    # so a recreated backend container with a new IP is found again.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api_upstream ${API_HOST}:${API_PORT};
+
+    location /api/ {
+        proxy_pass https://$api_upstream;
+
+        proxy_ssl_verify              on;
+        proxy_ssl_trusted_certificate /certs/ca.crt;
+        proxy_ssl_server_name         on;
+        proxy_ssl_name                ${API_HOST};
+
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+
+    # Angular routing: unknown paths are handled by the SPA
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
