@@ -61,6 +61,7 @@ services:
       DB_HOST: user-db
       DB_PORT: 5432
       USER_DB_PASSWORD: ${USER_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
     volumes:
       - ../certs/out/user-service:/certs/user-service:ro
       - ../certs/out/truststore.p12:/certs/truststore.p12:ro

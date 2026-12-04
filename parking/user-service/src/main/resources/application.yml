@@ -40,6 +40,12 @@ spring:
     # Without test data (e.g. production): FLYWAY_LOCATIONS=classpath:db/migration
     locations: ${FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/seed}
 
+# Login tokens (JWT, HMAC-SHA256). The same secret is used by parking-gateway and parking-service.
+jwt:
+  secret: ${JWT_SECRET}
+  issuer: parking-system
+  ttl: ${JWT_TTL:15m}
+
 server:
   port: 8081
   ssl:
