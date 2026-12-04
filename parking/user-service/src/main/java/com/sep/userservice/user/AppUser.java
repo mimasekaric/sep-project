@@ -20,11 +20,11 @@ public class AppUser {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Always stored in lower case (see {@code AuthService#normalizeEmail}). */
+    /** Always stored in lower case. */
     @Column(nullable = false, unique = true)
     private String email;
 
-    /** BCrypt hash - the password itself is never stored or logged. */
+    /** BCrypt hash, the password itself is never stored. */
     @Column(nullable = false)
     private String passwordHash;
 
@@ -45,7 +45,7 @@ public class AppUser {
     /** The account rejects logins until this moment; {@code null} = not locked. */
     private Instant lockedUntil;
 
-    public boolean isLocked(Instant now) {
-        return lockedUntil != null && lockedUntil.isAfter(now);
+    public boolean isLocked() {
+        return lockedUntil != null && lockedUntil.isAfter(Instant.now());
     }
 }

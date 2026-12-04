@@ -1,11 +1,10 @@
 package com.sep.userservice.auth;
 
-import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 
-import com.sep.userservice.config.JwtProperties;
 import com.sep.userservice.user.AppUser;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -14,28 +13,29 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
 /**
- * Issues the login token. Subject = user id; parking-gateway and parking-service take the user id from it.
+ * Creates the login token (JWT). Its subject is the user id, which the other parking services read from it.
  */
 @Service
-@RequiredArgsConstructor
 public class TokenService {
 
     private final JwtEncoder jwtEncoder;
-    private final JwtProperties properties;
-    private final Clock clock;
+    private final Duration ttl;
+
+    public TokenService(JwtEncoder jwtEncoder, @Value("${jwt.ttl}") Duration ttl) {
+        this.jwtEncoder = jwtEncoder;
+        this.ttl = ttl;
+    }
 
     public TokenResponse issue(AppUser user) {
-        Instant now = clock.instant();
+        Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer(properties.issuer())
                 .subject(user.getId().toString())
                 .issuedAt(now)
-                .expiresAt(now.plus(properties.ttl()))
+                .expiresAt(now.plus(ttl))
                 .claim("email", user.getEmail())
-                .claim("name", user.getFirstName() + " " + user.getLastName())
                 .build();
-        String token = jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
-                .getTokenValue();
-        return new TokenResponse(token, "Bearer", properties.ttl().toSeconds());
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+        String token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        return new TokenResponse(token, "Bearer", ttl.toSeconds());
     }
 }
