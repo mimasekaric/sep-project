@@ -85,6 +85,7 @@ services:
       DB_HOST: parking-db
       DB_PORT: 5432
       PARKING_DB_PASSWORD: ${PARKING_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
       PSP_URL: https://psp-gateway:9000
     volumes:
       - ../certs/out/parking-service:/certs/parking-service:ro
@@ -108,6 +109,7 @@ services:
       <<: *spring-env
       USER_SERVICE_URL: https://user-service:8081
       PARKING_SERVICE_URL: https://parking-service:8082
+      JWT_SECRET: ${JWT_SECRET}
     volumes:
       - ../certs/out/parking-gateway:/certs/parking-gateway:ro
       - ../certs/out/truststore.p12:/certs/truststore.p12:ro

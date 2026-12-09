@@ -40,6 +40,10 @@ spring:
     # Without test data (e.g. production): FLYWAY_LOCATIONS=classpath:db/migration
     locations: ${FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/seed}
 
+# Login tokens (JWT) are checked with the same secret that user-service signs them with.
+jwt:
+  secret: ${JWT_SECRET}
+
 server:
   port: 8082
   ssl:
