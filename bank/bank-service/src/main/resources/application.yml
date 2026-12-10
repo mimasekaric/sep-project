@@ -27,6 +27,8 @@ spring:
     clients:
       ssl:
         bundle: sep
+      connect-timeout: 3s
+      read-timeout: 10s
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5437}/bank_db
     username: bank_service
@@ -51,6 +53,7 @@ server:
     # 'want' (not 'need') so that the browser payment form works with plain TLS.
     client-auth: want
 
+
 management:
   endpoints:
     web:
@@ -59,3 +62,16 @@ management:
   endpoint:
     health:
       show-details: never
+
+# Bank settings
+bank:
+  # payment form (bank-frontend): PAYMENT_URL = <payment-form-url>/<paymentId>
+  payment-form-url: ${BANK_PAYMENT_FORM_URL:https://localhost:4203/pay}
+  # one form = one payment, valid for a limited time (spec 4d)
+  payment-ttl: 10m
+  # after paying, the buyer returns to the PSP result page: <psp-return-url>/<paymentId> (step 7)
+  psp-return-url: ${BANK_PSP_RETURN_URL:https://localhost:4201/result}
+  # key of the card number hash (HMAC-SHA256), the same as in db/seed (from .env)
+  pan-hmac-key: ${PAN_HMAC_KEY}
+  # final status of a CARD payment goes to the PSP card plug-in (spec step 6), over mTLS with the bank certificate
+  psp-card-callback-url: ${BANK_PSP_CARD_CALLBACK_URL:https://localhost:9011/api/card/callback}
