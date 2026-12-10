@@ -14,4 +14,9 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     /** Next STAN from the database sequence (V2__stan_sequence.sql): unique even with several service instances. */
     @Query(value = "SELECT nextval('stan_seq')", nativeQuery = true)
     Long nextStan();
+    /** STAN is unique in the PSP (one sequence), so it finds exactly one transaction. */
+    Optional<PaymentTransaction> findByStan(Long stan);
+
+    Optional<PaymentTransaction> findByPaymentId(String paymentId);
+
 }

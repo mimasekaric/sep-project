@@ -1,3 +1,7 @@
 import { Routes } from '@angular/router';
 
-export const routes: Routes = [];
+import { CheckoutPage } from './checkout/checkout-page/checkout-page';
+
+export const routes: Routes = [
+  { path: 'checkout/:id', component: CheckoutPage },
+];
