@@ -1,22 +1,23 @@
 package com.sep.parkingservice.config;
 
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 /**
- * Phase 0 security: secure by default.
- * <p>
- * Only health and the connectivity check are public; every other request is rejected with 401
- * until the real authentication of this service is implemented (JWT validation - parking system implementation).
+ * Every endpoint needs a valid login token (JWT from user-service), except the PSP webhook.
+ * Controllers get the logged-in user's id with {@code @AuthenticationPrincipal Jwt jwt} → {@code jwt.getSubject()}.
  */
 @Configuration
 @EnableWebSecurity
@@ -25,24 +26,24 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
-                // Stateless REST API (tokens, no cookies) - CSRF protection is not applicable
+                // REST API with tokens, no cookies - CSRF protection is not needed
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .httpBasic(AbstractHttpConfigurer::disable)
-                .formLogin(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health/**", "/api/parking/ping").permitAll()
+                        // called by the PSP, not by a user - its HMAC signature is checked in the controller
+                        .requestMatchers("/api/psp-webhook/**").permitAll()
+                        // fake PSP, exists only with the "mock-psp" profile (MockPspController)
+                        .requestMatchers("/mock-psp/**").permitAll()
+                        .requestMatchers("/actuator/health/**", "/error").permitAll()
                         .anyRequest().authenticated())
-                .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .oauth2ResourceServer(o -> o.jwt(jwt -> { }))
                 .build();
     }
 
-    /**
-     * No default user. Without this bean Spring Boot generates one and writes its password to the log
-     * (passwords must never be logged - PCI DSS). Replace with the real user lookup when login is implemented.
-     */
+    /** Checks the token signature with the same JWT_SECRET that user-service signs with. */
     @Bean
-    UserDetailsService userDetailsService() {
-        return new InMemoryUserDetailsManager();
+    JwtDecoder jwtDecoder(@Value("${jwt.secret}") String secret) {
+        SecretKey key = new SecretKeySpec(secret.getBytes(), "HmacSHA256");
+        return NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
     }
 }

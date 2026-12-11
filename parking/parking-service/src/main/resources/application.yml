@@ -40,6 +40,29 @@ spring:
     # Without test data (e.g. production): FLYWAY_LOCATIONS=classpath:db/migration
     locations: ${FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/seed}
 
+# Login tokens (JWT) are checked with the same secret that user-service signs them with.
+jwt:
+  secret: ${JWT_SECRET}
+
+# PSP transaction init (docs/api/payment-contracts.md, section 1).
+# Until transaction-service has POST /api/payments, run with the profile "mock-psp" and
+# PSP_URL=https://localhost:8082/mock-psp (the fake PSP inside this service).
+psp:
+  url: ${PSP_URL:https://localhost:9000}
+  merchant-id: PARKING-001
+  api-key: ${PSP_API_KEY:dev-api-key-parking}
+  # signs the status webhooks (payment-contracts.md, section 4.2)
+  hmac-secret: ${PSP_HMAC_SECRET:dev-hmac-secret-parking}
+  # special case 5: ask the PSP about orders still PENDING (PaymentStatusChecker)
+  status-check:
+    every: ${PSP_STATUS_CHECK_EVERY:60s}   # how often
+    after: ${PSP_STATUS_CHECK_AFTER:2m}    # only orders older than this (give the webhook time first)
+
+# used only with the "mock-psp" profile (MockPspController)
+mock-psp:
+  webhook-url: ${MOCK_PSP_WEBHOOK_URL:https://localhost:8082/api/psp-webhook/payments}
+  frontend-url: ${MOCK_PSP_FRONTEND_URL:https://localhost:4200}
+
 server:
   port: 8082
   ssl:

@@ -44,6 +44,10 @@ spring:
               predicates:
                 - Path=/api/parking/**,/api/psp-webhook/**
 
+# Login tokens (JWT) are checked with the same secret that user-service signs them with.
+jwt:
+  secret: ${JWT_SECRET}
+
 server:
   port: 8080
   ssl:
