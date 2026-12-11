@@ -131,6 +131,8 @@ services:
       DB_HOST: client-db
       DB_PORT: 5432
       CLIENT_DB_PASSWORD: ${CLIENT_DB_PASSWORD}
+      PSP_JWT_SECRET: ${PSP_JWT_SECRET}
+      PSP_ENCRYPTION_KEY: ${PSP_ENCRYPTION_KEY}
     volumes:
       - ../certs/out/client-service:/certs/client-service:ro
       - ../certs/out/truststore.p12:/certs/truststore.p12:ro

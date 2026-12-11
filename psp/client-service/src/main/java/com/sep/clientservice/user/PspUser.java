@@ -41,6 +41,13 @@ public class PspUser {
     @Column(length = 512)
     private String mfaSecretEnc;
 
+    /** True once the user confirmed the TOTP secret with a valid code. */
+    @Column(nullable = false)
+    private boolean mfaEnabled;
+
+    /** Last accepted TOTP time step; a code is accepted only once. */
+    private Long mfaLastStep;
+
     /** New clients must change the password on first login (spec). */
     @Column(nullable = false)
     private boolean mustChangePassword = true;

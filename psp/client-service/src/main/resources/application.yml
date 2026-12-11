@@ -1,4 +1,4 @@
-# client-service - PSP clients, merchants, payment methods, MFA
+# client-service - PSP clients, merchants, payment methods, PSP Dashboard login
 # Runs ONLY over HTTPS. Certificates come from certs/out (see certs/generate-certs.sh).
 # Secrets are never stored here: they come from environment variables (docker compose)
 # or, when started from the IDE, from the repo-root .env file imported below.
@@ -44,6 +44,17 @@ server:
   port: 9001
   ssl:
     bundle: sep
+    # mTLS: other PSP services authenticate with their client certificate on /internal/**.
+    # 'want' (not 'need') so that psp-gateway (dashboard API, JWT) does not have to present one.
+    client-auth: want
+
+psp:
+  jwt:
+    # HS256 key of the PSP Dashboard tokens, at least 32 characters (.env, never in git)
+    secret: ${PSP_JWT_SECRET}
+  encryption:
+    # AES-256-GCM key (derived) for secrets stored in the database, e.g. the TOTP secrets (.env, never in git)
+    key: ${PSP_ENCRYPTION_KEY}
 
 management:
   endpoints:
