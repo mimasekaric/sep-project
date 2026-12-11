@@ -43,7 +43,7 @@ public class SecurityConfig {
                         .x509PrincipalExtractor(new SubjectX500PrincipalExtractor())
                         .userDetailsService(pspClients()))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health/**", "/api/payment/ping").permitAll()
+                        .requestMatchers("/actuator/health/**", "/api/payment/**").permitAll()
                         .requestMatchers("/api/psp/**").hasRole("PSP")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

@@ -1,0 +1,26 @@
+<main class="checkout">
+  @if (checkout(); as c) {
+    <p class="merchant">{{ c.merchantName }}</p>
+    <p class="amount">{{ c.amount | number: '1.2-2' }} {{ c.currency }}</p>
+
+    @if (canPay(c)) {
+      <h1>Izaberite način plaćanja</h1>
+      <div class="methods">
+        @for (m of c.paymentMethods; track m) {
+          <button type="button" (click)="choose(m)" [disabled]="busy()">
+            {{ methodLabels[m] ?? m }}
+          </button>
+        }
+      </div>
+      <p class="hint">Plaćanje je moguće do {{ c.expiresAt | date: 'HH:mm' }}.</p>
+    } @else {
+      <p class="info">{{ statusMessage(c.status) }}</p>
+    }
+  } @else if (!error()) {
+    <p>Učitavanje…</p>
+  }
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+</main>

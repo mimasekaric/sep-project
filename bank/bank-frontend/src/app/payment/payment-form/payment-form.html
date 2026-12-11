@@ -1,0 +1,80 @@
+<main class="bank">
+  <header>
+    <p class="bank-name">Acquirer banka</p>
+    <div class="logos" aria-label="Prihvaćene kartice">
+      <img src="cards/visa.svg" alt="Visa" [class.active]="brand() === 'VISA'" />
+      <img src="cards/mastercard.svg" alt="Mastercard" [class.active]="brand() === 'MASTERCARD'" />
+    </div>
+  </header>
+
+  @if (payment(); as p) {
+    <section class="summary">
+      <p class="merchant">{{ p.merchantName }}</p>
+      <!-- shown as text only: the amount cannot be changed (spec 4e) -->
+      <p class="amount">{{ p.amount | number: '1.2-2' }} {{ p.currency }}</p>
+    </section>
+
+    @if (p.status !== 'CREATED' || expired()) {
+      <p class="info">
+        {{ expired() || p.status === 'EXPIRED' ? 'Vrijeme za plaćanje je isteklo.' : 'Ovo plaćanje je već obrađeno.' }}
+      </p>
+    } @else {
+      <p class="timer">Preostalo vrijeme: <strong>{{ countdown() }}</strong></p>
+
+      <form [formGroup]="form" (ngSubmit)="pay()" novalidate>
+        <label>
+          Broj kartice
+          <input formControlName="pan" inputmode="numeric" autocomplete="cc-number" maxlength="23"
+                 placeholder="4242 4242 4242 4242" />
+        </label>
+        @if (showError('pan')) {
+          <span class="field-error">
+            @if (form.controls.pan.hasError('required')) { Unesite broj kartice. }
+            @else if (form.controls.pan.hasError('panFormat')) { Broj kartice ima 13 do 19 cifara. }
+            @else if (form.controls.pan.hasError('brand')) { Primamo samo Visa i Mastercard kartice. }
+            @else { Broj kartice nije ispravan. }
+          </span>
+        }
+
+        <label>
+          Ime i prezime na kartici
+          <input formControlName="cardHolderName" autocomplete="cc-name" maxlength="100" />
+        </label>
+        @if (showError('cardHolderName')) {
+          <span class="field-error">Unesite ime i prezime kako piše na kartici.</span>
+        }
+
+        <div class="row">
+          <label>
+            Važi do (MM/YY)
+            <input formControlName="expiry" autocomplete="cc-exp" maxlength="5" placeholder="MM/YY" />
+          </label>
+          <label>
+            CVV
+            <input formControlName="securityCode" type="password" inputmode="numeric" autocomplete="cc-csc"
+                   maxlength="3" />
+          </label>
+        </div>
+        @if (showError('expiry')) {
+          <span class="field-error">
+            @if (form.controls.expiry.hasError('expired')) { Kartica je istekla. }
+            @else { Datum mora biti u obliku MM/YY, npr. 12/28. }
+          </span>
+        }
+        @if (showError('securityCode')) {
+          <span class="field-error">CVV ima tačno 3 cifre.</span>
+        }
+
+        <button type="submit" [disabled]="submitted()">
+          {{ submitted() ? 'Obrada…' : 'Plati' }}
+        </button>
+      </form>
+    }
+  } @else if (!error()) {
+    <p>Učitavanje…</p>
+  }
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+</main>

@@ -39,6 +39,7 @@ services:
       DB_PORT: 5432
       BANK_DB_PASSWORD: ${BANK_DB_PASSWORD}
       PAN_HMAC_KEY: ${PAN_HMAC_KEY}
+      BANK_PSP_CARD_CALLBACK_URL: https://card-plugin:9011/api/card/callback
     volumes:
       - ../certs/out/bank-service:/certs/bank-service:ro
       - ../certs/out/truststore.p12:/certs/truststore.p12:ro

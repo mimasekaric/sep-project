@@ -1,0 +1,6 @@
+<main class="result">
+  @if (waiting()) {
+    <div class="spinner" aria-hidden="true"></div>
+  }
+  <p [class.error]="failed()" role="status">{{ message() }}</p>
+</main>

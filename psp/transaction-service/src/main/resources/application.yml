@@ -27,6 +27,9 @@ spring:
     clients:
       ssl:
         bundle: sep
+      # calls to other services (plug-ins): fail fast instead of keeping the buyer waiting
+      connect-timeout: 3s
+      read-timeout: 10s
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5436}/transaction_db
     username: transaction_service
@@ -85,3 +88,9 @@ eureka:
     home-page-url: https://${eureka.instance.hostname}:${server.port}/
     status-page-url: https://${eureka.instance.hostname}:${server.port}/actuator/info
     health-check-url: https://${eureka.instance.hostname}:${server.port}/actuator/health
+# PSP settings
+psp:
+  # checkout page (psp-checkout) the merchant redirects the buyer to: <checkout-url>/<transactionId>
+  checkout-url: ${PSP_CHECKOUT_URL:https://localhost:4201/checkout}
+  # an initialized transaction that is not paid in this time expires (spec case 3)
+  transaction-ttl: 15m

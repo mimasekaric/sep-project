@@ -11,3 +11,9 @@ public interface ExchangeRateRepository extends JpaRepository<ExchangeRate, Exch
     Optional<ExchangeRate> findFirstByIdCurrencyAndIdRateDateLessThanEqualOrderByIdRateDateDesc(String currency,
                                                                                               LocalDate date);
 }
+
+public interface ExchangeRateRepository extends JpaRepository<ExchangeRate, ExchangeRateId> {
+    /** The newest rate of a currency (the seed inserts the rates of the day the database was created). */
+    Optional<ExchangeRate> findFirstByIdCurrencyOrderByIdRateDateDesc(String currency);
+}
+
