@@ -17,6 +17,11 @@ export interface ChooseMethodResponse {
   redirectUrl: string;
 }
 
+export interface CheckoutResult {
+  status: string;
+  redirectUrl: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CheckoutApi {
   private readonly http = inject(HttpClient);
@@ -27,5 +32,9 @@ export class CheckoutApi {
 
   chooseMethod(transactionId: string, method: string): Observable<ChooseMethodResponse> {
     return this.http.post<ChooseMethodResponse>(`/api/checkout/${transactionId}/method`, { method });
+  }
+  
+  getResult(paymentId: string): Observable<CheckoutResult> {
+    return this.http.get<CheckoutResult>(`/api/checkout/result/${paymentId}`);
   }
 }
