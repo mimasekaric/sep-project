@@ -13,5 +13,6 @@ public interface ParkingSessionRepository extends JpaRepository<ParkingSession, 
     /** Sessions that have not ended yet. */
     List<ParkingSession> findByVehicleUserIdAndEndTimeAfterOrderByEndTime(Long userId, Instant now);
 
-    boolean existsByVehicleIdAndEndTimeAfter(Long vehicleId, Instant now);
+    /** Does the vehicle already have a running parking in this zone? */
+    boolean existsByVehicleIdAndZoneIdAndEndTimeAfter(Long vehicleId, Long zoneId, Instant now);
 }

@@ -11,6 +11,8 @@ import com.sep.parkingservice.session.ParkingSessionRepository;
 import com.sep.parkingservice.session.SessionHistory;
 import com.sep.parkingservice.session.SessionHistoryRepository;
 import com.sep.parkingservice.session.SessionStatus;
+import com.sep.parkingservice.zone.PriceCalculator;
+import com.sep.parkingservice.zone.TariffRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +36,8 @@ public class PaymentResultService {
     private final ParkingOrderRepository orders;
     private final ParkingSessionRepository sessions;
     private final SessionHistoryRepository sessionHistory;
+    private final TariffRepository tariffs;
+    private final PriceCalculator priceCalculator;
 
     @Value("${psp.merchant-id}")
     private String merchantId;
@@ -76,14 +80,19 @@ public class PaymentResultService {
         // the order is saved at the end of the transaction (JPA dirty checking)
     }
 
-    /** New parking starts now (when the payment is confirmed) and lasts the paid number of minutes. */
+    /**
+     * New parking starts now (when the payment is confirmed). The paid hours are used up only inside the charging
+     * hours, so the end can move to the next charging day (PriceCalculator). The price is not changed here.
+     */
     private ParkingSession activateSession(ParkingOrder order) {
         Instant now = Instant.now();
         ParkingSession session = new ParkingSession();
         session.setVehicle(order.getVehicle());
         session.setZone(order.getZone());
         session.setStartTime(now);
-        session.setEndTime(now.plusSeconds(order.getDurationMinutes() * 60L));
+        Instant end = priceCalculator.calculate(tariffs.findByZoneId(order.getZone().getId()), now,
+                order.getDurationMinutes()).endTime();
+        session.setEndTime(end);
         session.setStatus(SessionStatus.ACTIVE);
         session = sessions.save(session);
 

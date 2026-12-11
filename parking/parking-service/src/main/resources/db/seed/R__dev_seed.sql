@@ -8,14 +8,17 @@
 --   parking_order.merchant_order_id -> transaction-db payment_transaction.merchant_order_id (merchant PARKING-001)
 
 -- Zones: price list, min/max duration and extension rules (0 = extension not allowed)
+-- Parking is bought in whole hours (as in Belgrade / Novi Sad), so the durations are multiples of 60 minutes.
+-- DO UPDATE (not DO NOTHING) so that databases created with the old minute-based rules get the new durations.
 INSERT INTO parking_zone (id, name, currency, min_duration_minutes, max_duration_minutes, max_extensions)
     OVERRIDING SYSTEM VALUE
-VALUES (1, 'Zone 0 - Center', 'RSD', 15, 60, 0),
-       (2, 'Zone 1 - Red', 'RSD', 30, 120, 1),
-       (3, 'Zone 2 - Yellow', 'RSD', 30, 180, 2),
+VALUES (1, 'Zone 0 - Center', 'RSD', 60, 60, 0),
+       (2, 'Zone 1 - Red', 'RSD', 60, 120, 1),
+       (3, 'Zone 2 - Yellow', 'RSD', 60, 180, 2),
        (4, 'Zone 3 - Green', 'RSD', 60, 480, 3),
        (5, 'Airport Parking', 'EUR', 60, 1440, 5)
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET min_duration_minutes = EXCLUDED.min_duration_minutes,
+                               max_duration_minutes = EXCLUDED.max_duration_minutes;
 
 -- Tariffs also define the charging hours (outside them parking is free)
 INSERT INTO tariff (id, zone_id, days, time_from, time_to, price_per_hour)

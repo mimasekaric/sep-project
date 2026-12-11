@@ -33,23 +33,31 @@ class PriceCalculatorTest {
 
     @Test
     void oneHourInsideChargingHours() {
-        assertThat(calculator.calculate(weekdays, at("2026-12-07T10:00"), 60)).isEqualByComparingTo("150.00");
+        PriceCalculator.Result result = calculator.calculate(weekdays, at("2026-12-07T10:32"), 60);
+        assertThat(result.amount()).isEqualByComparingTo("150.00");
+        assertThat(result.endTime()).isEqualTo(at("2026-12-07T11:32"));
     }
 
     @Test
-    void ninetyMinutes() {
-        assertThat(calculator.calculate(weekdays, at("2026-12-07T10:00"), 90)).isEqualByComparingTo("225.00");
+    void twoHoursCostTwiceTheHourlyPrice() {
+        PriceCalculator.Result result = calculator.calculate(weekdays, at("2026-12-07T10:00"), 120);
+        assertThat(result.amount()).isEqualByComparingTo("300.00");
+        assertThat(result.endTime()).isEqualTo(at("2026-12-07T12:00"));
     }
 
     @Test
-    void onlyTheMinutesBeforeTheEndOfChargingHoursArePaid() {
-        // 20:30 - 21:30, charging ends at 21:00 → half an hour
-        assertThat(calculator.calculate(weekdays, at("2026-12-07T20:30"), 60)).isEqualByComparingTo("75.00");
+    void remainingTimeContinuesOnTheNextChargingDay() {
+        // Monday 20:32: 28 min today, the other 32 min on Tuesday from 07:00. Full hour is paid.
+        PriceCalculator.Result result = calculator.calculate(weekdays, at("2026-12-07T20:32"), 60);
+        assertThat(result.amount()).isEqualByComparingTo("150.00");
+        assertThat(result.endTime()).isEqualTo(at("2026-12-08T07:32"));
     }
 
     @Test
-    void freeOnADayWithoutTariff() {
-        assertThat(calculator.calculate(weekdays, at("2026-12-13T10:00"), 60)).isEqualByComparingTo("0.00");
+    void remainingTimeSkipsTheWeekend() {
+        // Friday 20:30: 30 min today, the other 30 min on Monday from 07:00
+        PriceCalculator.Result result = calculator.calculate(weekdays, at("2026-12-11T20:30"), 60);
+        assertThat(result.endTime()).isEqualTo(at("2026-12-14T07:30"));
     }
 
     @Test
@@ -57,8 +65,17 @@ class PriceCalculatorTest {
         List<Tariff> tariffs = List.of(
                 tariff("MON-FRI", "07:00", "21:00", "150.00"),
                 tariff("SAT", "07:00", "14:00", "100.00"));
-        // Saturday 2026-12-12 at 13:00 for 2 hours: 1 h at 100, then free after 14:00
-        assertThat(calculator.calculate(tariffs, at("2026-12-12T13:00"), 120)).isEqualByComparingTo("100.00");
+        // Saturday 13:00 for 2 hours: 1 h on Saturday at 100, Sunday is free, 1 h on Monday at 150
+        PriceCalculator.Result result = calculator.calculate(tariffs, at("2026-12-12T13:00"), 120);
+        assertThat(result.amount()).isEqualByComparingTo("250.00");
+        assertThat(result.endTime()).isEqualTo(at("2026-12-14T08:00"));
+    }
+
+    @Test
+    void chargingTime() {
+        assertThat(calculator.isChargingTime(weekdays, at("2026-12-07T10:00"))).isTrue();
+        assertThat(calculator.isChargingTime(weekdays, at("2026-12-07T21:00"))).isFalse(); // ends at 21:00
+        assertThat(calculator.isChargingTime(weekdays, at("2026-12-13T10:00"))).isFalse(); // Sunday
     }
 
     @Test

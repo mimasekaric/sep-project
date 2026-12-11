@@ -1,7 +1,7 @@
 package com.sep.parkingservice.order;
 
-import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import com.sep.parkingservice.payment.PspClient;
@@ -11,6 +11,7 @@ import com.sep.parkingservice.vehicle.VehicleRepository;
 import com.sep.parkingservice.zone.ParkingZone;
 import com.sep.parkingservice.zone.ParkingZoneRepository;
 import com.sep.parkingservice.zone.PriceCalculator;
+import com.sep.parkingservice.zone.Tariff;
 import com.sep.parkingservice.zone.TariffRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,8 +40,8 @@ public class OrderService {
         ParkingZone zone = findZone(zoneId);
         checkDuration(zone, durationMinutes);
         Instant start = Instant.now();
-        BigDecimal amount = price(zone, start, durationMinutes);
-        return new QuoteResponse(amount, zone.getCurrency(), start, start.plusSeconds(durationMinutes * 60L));
+        PriceCalculator.Result price = price(zone, start, durationMinutes);
+        return new QuoteResponse(price.amount(), zone.getCurrency(), start, price.endTime());
     }
 
     /**
@@ -55,8 +56,11 @@ public class OrderService {
         Vehicle vehicle = vehicles.findByIdAndUserId(request.vehicleId(), userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
         checkDuration(zone, request.durationMinutes());
-        if (sessions.existsByVehicleIdAndEndTimeAfter(vehicle.getId(), Instant.now())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This vehicle already has an active parking");
+        // a car that moved to ANOTHER zone can be paid there too; in the SAME zone a second ticket would get around
+        // the zone's max duration and extension rules (spec), so the user must extend the existing parking
+        if (sessions.existsByVehicleIdAndZoneIdAndEndTimeAfter(vehicle.getId(), zone.getId(), Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This vehicle already has an active parking in this zone - extend it instead");
         }
 
         ParkingOrder order = new ParkingOrder();
@@ -65,7 +69,7 @@ public class OrderService {
         order.setZone(zone);
         order.setType(OrderType.NEW);
         order.setDurationMinutes(request.durationMinutes());
-        order.setAmount(price(zone, Instant.now(), request.durationMinutes()));
+        order.setAmount(price(zone, Instant.now(), request.durationMinutes()).amount());
         order.setCurrency(zone.getCurrency());
         order.setStatus(OrderStatus.PENDING);
         order = orders.save(order);
@@ -89,21 +93,24 @@ public class OrderService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Zone not found"));
     }
 
-    /** Zone rule: minimum and maximum parking duration. */
+    /** Zone rules: parking is bought in whole hours, between the zone's minimum and maximum duration. */
     private static void checkDuration(ParkingZone zone, int minutes) {
+        if (minutes % 60 != 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parking is paid by the hour");
+        }
         if (minutes < zone.getMinDurationMinutes() || minutes > zone.getMaxDurationMinutes()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duration in this zone must be between "
-                    + zone.getMinDurationMinutes() + " and " + zone.getMaxDurationMinutes() + " minutes");
+                    + zone.getMinDurationMinutes() / 60 + " and " + zone.getMaxDurationMinutes() / 60 + " hours");
         }
     }
 
-    private BigDecimal price(ParkingZone zone, Instant start, int minutes) {
-        BigDecimal amount = priceCalculator.calculate(tariffs.findByZoneId(zone.getId()), start, minutes);
-        // the PSP accepts only amounts > 0
-        if (amount.signum() == 0) {
+    private PriceCalculator.Result price(ParkingZone zone, Instant start, int minutes) {
+        List<Tariff> zoneTariffs = tariffs.findByZoneId(zone.getId());
+        // outside the charging hours parking is free, so there is nothing to pay
+        if (!priceCalculator.isChargingTime(zoneTariffs, start)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Parking is free at this time (outside the charging hours)");
         }
-        return amount;
+        return priceCalculator.calculate(zoneTariffs, start, minutes);
     }
 }
