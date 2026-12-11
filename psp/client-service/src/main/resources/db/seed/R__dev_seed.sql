@@ -6,7 +6,8 @@
 -- API keys (dev only; stored as SHA-256 hex, the key itself is sent in the request):
 --   Online Parking dev-api-key-parking · Demo Web Shop dev-api-key-webshop · City Garages dev-api-key-garages
 --   Book Store dev-api-key-books · Event Tickets dev-api-key-tickets
--- hmac_secret_enc and config_enc are plain text for now; encryption comes with the PCI DSS phase.
+-- HMAC secrets are readable here (the merchant side needs them: Online Parking dev-hmac-secret-parking, ...);
+-- client-service encrypts them at startup (PlainSecretEncryptor). config_enc holds no secrets yet and stays plain.
 -- The webhook / redirect URLs are placeholders until the parking endpoints exist.
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -15,7 +16,7 @@ INSERT INTO client (id, name, api_key_hash, hmac_secret_enc, webhook_url, succes
     OVERRIDING SYSTEM VALUE
 VALUES (1, 'Online Parking', encode(sha256(convert_to('dev-api-key-parking', 'UTF8')), 'hex'),
         'dev-hmac-secret-parking',
-        'https://parking-gateway:8080/api/parking/payments/webhook',
+        'https://parking-gateway:8080/api/psp-webhook/payments',
         'https://localhost:4200/payment/success',
         'https://localhost:4200/payment/failed',
         'https://localhost:4200/payment/error'),

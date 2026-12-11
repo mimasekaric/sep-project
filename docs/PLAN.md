@@ -18,6 +18,8 @@ extension payment · 8 concurrent payments to/from the same account.
 
 ## Where our parts meet (agree on these contracts first, then work in parallel with mocks)
 
+Proposal with the exact requests and responses: [`docs/api/payment-contracts.md`](api/payment-contracts.md).
+
 | Contract | Provided by | Used by |
 |---|---|---|
 | Client credentials (MERCHANT_ID, API key), active payment methods and their settings | PSP Dashboard (client-service) | transaction init validation, checkout page, parking system |

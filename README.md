@@ -7,6 +7,7 @@ and a simulated acquirer bank.
 - Architecture, sequence diagrams and data model: [`docs/diagrams/`](docs/diagrams/)
 - Work split and phases: [`docs/PLAN.md`](docs/PLAN.md)
 - Implemented data model (English names, differences from the diagram): [`docs/data-model.md`](docs/data-model.md)
+- APIs and contracts between services: [`docs/api/`](docs/api/)
 
 ## Structure
 
@@ -119,9 +120,17 @@ Test accounts (every password is `Password123!`):
 | Where | Login | Notes |
 |---|---|---|
 | Parking app (4200) | `marko.markovic@example.com`, `jelena.jovanovic@…`, `petar.petrovic@…`, `ana.anic@…`, `stefan.ilic@…` | Jelena and Petar have an active session |
-| PSP Dashboard (4202) | `admin` (super admin), `parking-admin`, `webshop-admin`, `garages-admin`, `books-admin` | the last three must change the password at the first login |
-| PSP API | merchant `PARKING-001`, API key `dev-api-key-parking` | other keys are listed in the client-service seed |
+| PSP Dashboard (4202) | `admin` (super admin), `parking-admin`, `webshop-admin`, `garages-admin`, `books-admin` | the last three must change the password at the first login; everyone pairs an Authenticator app at the first login (MFA, see below) |
+| PSP API | merchant `PARKING-001`, API key `dev-api-key-parking` | other keys are listed in the client-service seed; API in [`docs/api/client-service.md`](docs/api/client-service.md), payment flow contracts in [`docs/api/payment-contracts.md`](docs/api/payment-contracts.md) |
 | Bank (mobile app) | `marko`, `jelena`, `petar`, `ana`, `stefan` | bank MERCHANT_ID of the parking system: `ACQ-100001` |
+
+PSP Dashboard MFA: the first login shows a QR code. Scan it with Google/Microsoft Authenticator, or enter the key
+under "Can't scan it?". Every later login asks for the 6-digit code.
+Each person pairs an app in their own database, so codes are not shared between machines. Lost the app?
+
+- for a client administrator, the super admin uses "Reset two-step login" in the client's page;
+- for `admin`, run
+  `docker compose exec client-db psql -U client_service -d client_db -c "UPDATE psp_user SET mfa_enabled=false, mfa_secret_enc=NULL, mfa_last_step=NULL WHERE username='admin'"`.
 
 Test cards (the bank stores only an HMAC of the PAN, keyed with `PAN_HMAC_KEY` from `.env`):
 
@@ -152,6 +161,11 @@ When a service is started from the IDE it reads the repo-root `.env` (see `sprin
 
 Frontends: `npm start` in the app folder serves `https://localhost:42xx` and proxies `/api` to its backend
 (`proxy.conf.mjs`, certificate verified against our CA).
+`npm test` (Vitest) fails with "Vitest failed to find the runner" while a `dist/` folder from `ng build` exists
+in the app folder: delete `dist/` first.
+
+Only the services a feature needs can be started, e.g. the PSP Dashboard:
+`docker compose up -d client-db eureka-server client-service psp-gateway psp-dashboard`.
 
 ## How HTTPS works here
 
