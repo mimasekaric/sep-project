@@ -50,7 +50,7 @@ Final statuses never change, except `SUCCESS` → `REFUNDED`.
 Owners: Nikola (caller), Mima (transaction-service).
 
 ```
-POST https://localhost:9000/api/payments          (psp-gateway → transaction-service; route /api/payments/** exists)
+POST https://localhost:9000/api/payments/init     (psp-gateway → transaction-service; route /api/payments/** exists)
 X-API-Key: dev-api-key-parking
 Content-Type: application/json
 

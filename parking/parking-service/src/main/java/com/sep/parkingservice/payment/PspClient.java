@@ -33,7 +33,7 @@ public class PspClient {
         InitRequest request = new InitRequest(merchantId, order.getAmount().setScale(2).toPlainString(),
                 order.getCurrency(), order.getMerchantOrderId(), Instant.now());
         return restClient.post()
-                .uri("/api/payments")
+                .uri("/api/payments/init")
                 .header("X-API-Key", apiKey)
                 .body(request)
                 .retrieve()
