@@ -27,6 +27,9 @@ spring:
     clients:
       ssl:
         bundle: sep
+      # the merchant must answer the webhook quickly (contract: 5 s)
+      connect-timeout: 5s
+      read-timeout: 5s
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: 5671
@@ -35,6 +38,16 @@ spring:
     ssl:
       enabled: true
       bundle: sep
+    listener:
+      simple:
+        # webhook not delivered (merchant down, non-2xx): try again after 10 s, 30 s, 1.5 min, 4.5 min, 13.5 min,
+        # then drop it - the merchant still gets the status with the status check (contracts, section 5)
+        retry:
+          enabled: true
+          max-attempts: 6
+          initial-interval: 10s
+          multiplier: 3
+          max-interval: 15m
 
 server:
   port: 9003

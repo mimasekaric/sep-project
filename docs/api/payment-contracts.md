@@ -230,10 +230,18 @@ Owners: notification-service (PSP side, together) → Nikola (parking-service).
 
 ### 4.1 Inside the PSP: RabbitMQ (transaction-service → notification-service)
 
-The outbox publishes to exchange `payment.status` (topic), routing key `status.<clientId>`.
-The message is the webhook body below plus `clientId`. notification-service looks up `webhookUrl` and `hmacSecret`
-with `GET /internal/merchants/{merchantId}` (client-service).
-Using one queue / consumer per client keeps a slow client from delaying the others (performance tests 2 and 3).
+transaction-service saves the status event in `outbox_event` in the same database transaction as the status change.
+`OutboxPublisher` sends unsent events every 2 s to exchange `payment.status` (topic), routing key
+`status.<merchantId>`, and marks them as sent. The message body is the outbox payload (`PaymentStatusEvent`), the
+AMQP `messageId` is the event id (made from the outbox row id, so it is the same if the event is sent again).
+If RabbitMQ is down the events stay unsent and are sent later.
+
+notification-service reads queue `payment.status.webhook` (bound with `status.#`), looks up `webhookUrl` and
+`hmacSecret` with `GET /internal/merchants/{merchantId}` (client-service, mTLS), turns the event into the webhook
+body below and sends it. Both services declare the exchange, queue and binding.
+
+Implemented now: one queue for all clients. Later (performance tests 2 and 3): one queue / consumer per client, so a
+slow client does not delay the others.
 
 ### 4.2 The webhook
 
@@ -273,8 +281,9 @@ The parking service must:
 4. activate the session **only** on `SUCCESS` (spec 6a); store `globalTransactionId` (spec 6b);
 5. answer quickly (< 5 s); do slow work after answering.
 
-**Retries (PSP side):** for a non-2xx answer or a timeout (5 s), retry after 10 s, 30 s, 1 min, 5 min, 15 min and
-then hourly for up to 24 h. The status check (section 5) covers anything still missed.
+**Retries (PSP side):** for a non-2xx answer or a timeout (5 s), notification-service retries after 10 s, 30 s,
+1.5 min, 4.5 min and 13.5 min (6 tries in about 20 min, `spring.rabbitmq.listener.simple.retry`), then drops the
+event. The status check (section 5) covers anything still missed.
 
 Java check for parking-service (sketch):
 
@@ -292,6 +301,9 @@ It appends `?merchantOrderId=<id>`. The parking page shows the status by asking 
 activates a session, because anyone can open that URL.
 
 ## 5. Status check (parking-service → PSP) — special case 5
+
+Implemented in transaction-service (`PaymentStatusController`). A `CREATED` transaction past its expiry time is
+reported as `EXPIRED`.
 
 ```
 GET https://localhost:9000/api/payments/status?merchantId=PARKING-001&merchantOrderId=6f1c2b8e-...
