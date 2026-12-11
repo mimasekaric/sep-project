@@ -32,6 +32,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // called by the PSP, not by a user - its HMAC signature is checked in the controller
                         .requestMatchers("/api/psp-webhook/**").permitAll()
+                        // fake PSP, exists only with the "mock-psp" profile (MockPspController)
+                        .requestMatchers("/mock-psp/**").permitAll()
                         // TODO remove /api/parking/ping together with PingController (smoke test still uses it)
                         .requestMatchers("/actuator/health/**", "/api/parking/ping", "/error").permitAll()
                         .anyRequest().authenticated())

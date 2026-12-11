@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.sep.parkingservice.payment.PspClient;
 import com.sep.parkingservice.session.ParkingSessionRepository;
 import com.sep.parkingservice.vehicle.Vehicle;
 import com.sep.parkingservice.vehicle.VehicleRepository;
@@ -12,11 +13,14 @@ import com.sep.parkingservice.zone.ParkingZoneRepository;
 import com.sep.parkingservice.zone.PriceCalculator;
 import com.sep.parkingservice.zone.TariffRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderService {
@@ -27,6 +31,7 @@ public class OrderService {
     private final ParkingSessionRepository sessions;
     private final ParkingOrderRepository orders;
     private final PriceCalculator priceCalculator;
+    private final PspClient pspClient;
 
     /** Price shown to the user before paying (spec: automatic price calculation before the payment). */
     @Transactional(readOnly = true)
@@ -39,12 +44,13 @@ public class OrderService {
     }
 
     /**
-     * Creates a new parking order with status PENDING. The session is NOT started here: it is activated only after
-     * the PSP confirms the payment (spec). The price is calculated again on the server, so the browser cannot change
-     * it, and it is stored in the order, so the same amount is sent to the PSP (spec: shown price = paid price).
+     * Creates a new parking order with status PENDING and sends it to the PSP (transaction init, spec Table 1).
+     * The session is NOT started here: it is activated only after the PSP confirms the payment (spec). The price is
+     * calculated again on the server, so the browser cannot change it, and it is stored in the order, so the same
+     * amount is sent to the PSP (spec: shown price = paid price).
+     * Not @Transactional: the order must stay saved even if the PSP call fails (then it is marked ERROR).
      */
-    @Transactional
-    public ParkingOrder createOrder(Long userId, OrderRequest request) {
+    public OrderCreatedResponse createOrder(Long userId, OrderRequest request) {
         ParkingZone zone = findZone(request.zoneId());
         Vehicle vehicle = vehicles.findByIdAndUserId(request.vehicleId(), userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
@@ -62,8 +68,20 @@ public class OrderService {
         order.setAmount(price(zone, Instant.now(), request.durationMinutes()));
         order.setCurrency(zone.getCurrency());
         order.setStatus(OrderStatus.PENDING);
-        return orders.save(order);
-        // step 4: send the order to the PSP (transaction init) and return its payment URL
+        order = orders.save(order);
+
+        PspClient.InitResponse psp;
+        try {
+            psp = pspClient.initPayment(order);
+        } catch (RestClientException e) {
+            log.warn("PSP init failed for order {}: {}", order.getMerchantOrderId(), e.getMessage());
+            order.setStatus(OrderStatus.ERROR);
+            orders.save(order);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Payment service is not available, try again");
+        }
+        log.info("PSP transaction {} created for order {}", psp.transactionId(), order.getMerchantOrderId());
+        return new OrderCreatedResponse(order.getMerchantOrderId(), order.getAmount(), order.getCurrency(),
+                psp.paymentUrl());
     }
 
     private ParkingZone findZone(Long zoneId) {

@@ -86,7 +86,9 @@ services:
       DB_PORT: 5432
       PARKING_DB_PASSWORD: ${PARKING_DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
-      PSP_URL: https://psp-gateway:9000
+      # fake PSP until transaction-service is ready; then remove the profile and use https://psp-gateway:9000
+      SPRING_PROFILES_ACTIVE: mock-psp
+      PSP_URL: https://parking-service:8082/mock-psp
     volumes:
       - ../certs/out/parking-service:/certs/parking-service:ro
       - ../certs/out/truststore.p12:/certs/truststore.p12:ro

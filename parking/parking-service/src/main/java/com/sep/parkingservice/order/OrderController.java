@@ -30,11 +30,11 @@ public class OrderController {
         return orderService.quote(zoneId, durationMinutes);
     }
 
-    /** Start parking: creates the order that will be paid. */
+    /** Start parking: creates the order and returns the PSP payment URL the browser is redirected to. */
     @PostMapping("/orders")
     @ResponseStatus(HttpStatus.CREATED)
-    public OrderResponse create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody OrderRequest request) {
-        return OrderResponse.from(orderService.createOrder(Long.valueOf(jwt.getSubject()), request));
+    public OrderCreatedResponse create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody OrderRequest request) {
+        return orderService.createOrder(Long.valueOf(jwt.getSubject()), request);
     }
 
     /** Payment history of the logged-in user. */

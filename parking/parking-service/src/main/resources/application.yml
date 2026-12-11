@@ -44,6 +44,14 @@ spring:
 jwt:
   secret: ${JWT_SECRET}
 
+# PSP transaction init (docs/api/payment-contracts.md, section 1).
+# Until transaction-service has POST /api/payments, run with the profile "mock-psp" and
+# PSP_URL=https://localhost:8082/mock-psp (the fake PSP inside this service).
+psp:
+  url: ${PSP_URL:https://localhost:9000}
+  merchant-id: PARKING-001
+  api-key: ${PSP_API_KEY:dev-api-key-parking}
+
 server:
   port: 8082
   ssl:
