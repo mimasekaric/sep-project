@@ -31,8 +31,7 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         // called by the PSP, not by a user - parking-service checks its HMAC signature instead
                         .pathMatchers("/api/psp-webhook/**").permitAll()
-                        // TODO remove the pings together with the PingControllers (smoke test still uses them)
-                        .pathMatchers("/actuator/health/**", "/api/users/ping", "/api/parking/ping").permitAll()
+                        .pathMatchers("/actuator/health/**").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(jwt -> { }))
                 .build();

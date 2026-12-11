@@ -34,8 +34,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/psp-webhook/**").permitAll()
                         // fake PSP, exists only with the "mock-psp" profile (MockPspController)
                         .requestMatchers("/mock-psp/**").permitAll()
-                        // TODO remove /api/parking/ping together with PingController (smoke test still uses it)
-                        .requestMatchers("/actuator/health/**", "/api/parking/ping", "/error").permitAll()
+                        .requestMatchers("/actuator/health/**", "/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(jwt -> { }))
                 .build();

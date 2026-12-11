@@ -93,8 +93,9 @@ has no CRL, so add `--ssl-no-revoke`:
 C="curl -s --ssl-no-revoke --cacert certs/out/ca/ca.crt"
 $C https://localhost:9002/actuator/health          # {"status":"UP"}
 $C https://localhost:9000/api/payments/ping         # psp-gateway -> transaction-service (through Eureka)
-$C https://localhost:8080/api/users/ping            # parking-gateway -> user-service
-$C https://localhost:4200/api/parking/ping          # nginx -> parking-gateway -> parking-service
+$C https://localhost:8080/api/parking/zones         # 401: parking-gateway needs a login token
+$C -H "Content-Type: application/json" -d '{"email":"marko.markovic@example.com","password":"Password123!"}' \
+   https://localhost:4200/api/auth/login            # nginx -> parking-gateway -> user-service (returns a token)
 $C https://localhost:7000/api/psp/ping              # 401: no client certificate
 
 # mTLS from inside the Docker network (Windows curl cannot send a PEM client certificate)

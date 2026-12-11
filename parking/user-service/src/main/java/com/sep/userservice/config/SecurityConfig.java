@@ -37,8 +37,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
-                        // TODO remove /api/users/ping together with PingController (smoke test still uses it)
-                        .requestMatchers("/actuator/health/**", "/api/users/ping", "/error").permitAll()
+                        .requestMatchers("/actuator/health/**", "/error").permitAll()
                         .anyRequest().authenticated())
                 // checks the token on every request
                 .oauth2ResourceServer(o -> o.jwt(jwt -> { }))

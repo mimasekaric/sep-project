@@ -44,12 +44,17 @@ empty "no plain-HTTP port registered" "$(grep -oE '"port":\{"\$":[0-9]+,"@enable
 echo "== Gateways"
 check "psp-gateway -> transaction-service" '"transaction-service"' "$(get https://localhost:9000/api/payments/ping)"
 check "psp-gateway -> client-service" '"client-service"' "$(get https://localhost:9000/api/clients/ping)"
-check "parking-gateway -> user-service" '"user-service"' "$(get https://localhost:8080/api/users/ping)"
-check "parking-gateway -> parking-service" '"parking-service"' "$(get https://localhost:8080/api/parking/ping)"
+# parking: log in as a seed user, then call parking-service with the token
+login=$(get -X POST -H "Content-Type: application/json" \
+  -d '{"email":"marko.markovic@example.com","password":"Password123!"}' https://localhost:8080/api/auth/login)
+check "parking-gateway -> user-service (login)" '"accessToken"' "$login"
+TOKEN=$(sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p' <<<"$login")
+check "parking-gateway -> parking-service (zones)" '"tariffs"' \
+  "$(get -H "Authorization: Bearer $TOKEN" https://localhost:8080/api/parking/zones)"
 check "parking-gateway protects other routes (401)" "401" "$(code https://localhost:8080/api/parking/zones)"
 
 echo "== Frontends (nginx, HTTPS, /api proxy)"
-check "parking-frontend /api" '"parking-service"' "$(get https://localhost:4200/api/parking/ping)"
+check "parking-frontend /api" '"tariffs"' "$(get -H "Authorization: Bearer $TOKEN" https://localhost:4200/api/parking/zones)"
 check "psp-checkout /api" '"transaction-service"' "$(get https://localhost:4201/api/payments/ping)"
 check "psp-dashboard /api" '"client-service"' "$(get https://localhost:4202/api/clients/ping)"
 check "bank-frontend /api" '"bank-service"' "$(get https://localhost:4203/api/payment/ping)"
