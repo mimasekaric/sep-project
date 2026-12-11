@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.sep.parkingservice.order.ParkingOrder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -37,6 +38,23 @@ public class PspClient {
                 .body(request)
                 .retrieve()
                 .body(InitResponse.class);
+    }
+
+    /**
+     * Status check (contracts section 5): the answer is the webhook body without eventId; the status can also be
+     * CREATED or PENDING. Returns null if the PSP does not know the order (404).
+     */
+    public PspWebhook status(UUID merchantOrderId) {
+        try {
+            return restClient.get()
+                    .uri("/api/payments/status?merchantId={merchantId}&merchantOrderId={merchantOrderId}",
+                            merchantId, merchantOrderId)
+                    .header("X-API-Key", apiKey)
+                    .retrieve()
+                    .body(PspWebhook.class);
+        } catch (HttpClientErrorException.NotFound e) {
+            return null;
+        }
     }
 
     /** Amount is a string with 2 decimals, as the contract says. */

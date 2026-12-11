@@ -1,5 +1,6 @@
 package com.sep.parkingservice.order;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,9 @@ public interface ParkingOrderRepository extends JpaRepository<ParkingOrder, Long
     /** SELECT ... FOR UPDATE: used by the webhook, so the same order is never processed twice at the same time. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<ParkingOrder> findWithLockByMerchantOrderId(UUID merchantOrderId);
+
+    /** Orders still waiting for a payment result (status check, special case 5). */
+    List<ParkingOrder> findByStatusAndCreatedAtBefore(OrderStatus status, Instant createdBefore);
 
     /** Order of the logged-in user (result page after the payment). */
     Optional<ParkingOrder> findByMerchantOrderIdAndVehicleUserId(UUID merchantOrderId, Long userId);

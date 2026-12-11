@@ -2,6 +2,7 @@ package com.sep.parkingservice.payment;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 import com.sep.parkingservice.order.OrderStatus;
 import com.sep.parkingservice.order.ParkingOrder;
@@ -24,7 +25,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Applies the payment result from the PSP to the order. The parking session is activated ONLY when the PSP says
- * SUCCESS (spec 6a). Safe to call many times with the same result (the PSP retries webhooks).
+ * SUCCESS (spec 6a). Safe to call many times with the same result (the PSP retries webhooks, and the status
+ * check in PaymentStatusChecker can bring the same result again).
  */
 @Service
 @RequiredArgsConstructor
@@ -78,6 +80,23 @@ public class PaymentResultService {
         }
         audit(order, webhook, "success", null);
         // the order is saved at the end of the transaction (JPA dirty checking)
+    }
+
+    /** The PSP does not know the order (status check answered 404), so it can never be paid. */
+    @Transactional
+    public void markUnknownAtPsp(UUID merchantOrderId) {
+        orders.findWithLockByMerchantOrderId(merchantOrderId)
+                .filter(order -> order.getStatus() == OrderStatus.PENDING)
+                .ifPresent(order -> {
+                    order.setStatus(OrderStatus.ERROR);
+                    AUDIT.atWarn()
+                            .addKeyValue("event.action", "payment-status-check")
+                            .addKeyValue("event.outcome", "failure")
+                            .addKeyValue("event.reason", "order unknown at the PSP")
+                            .addKeyValue("order.id", merchantOrderId)
+                            .addKeyValue("order.status", order.getStatus())
+                            .log("Order " + merchantOrderId + " is unknown at the PSP");
+                });
     }
 
     /**

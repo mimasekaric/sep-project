@@ -53,6 +53,10 @@ psp:
   api-key: ${PSP_API_KEY:dev-api-key-parking}
   # signs the status webhooks (payment-contracts.md, section 4.2)
   hmac-secret: ${PSP_HMAC_SECRET:dev-hmac-secret-parking}
+  # special case 5: ask the PSP about orders still PENDING (PaymentStatusChecker)
+  status-check:
+    every: ${PSP_STATUS_CHECK_EVERY:60s}   # how often
+    after: ${PSP_STATUS_CHECK_AFTER:2m}    # only orders older than this (give the webhook time first)
 
 # used only with the "mock-psp" profile (MockPspController)
 mock-psp:

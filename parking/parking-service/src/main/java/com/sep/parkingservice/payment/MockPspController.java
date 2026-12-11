@@ -1,8 +1,11 @@
 package com.sep.parkingservice.payment;
 
 import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.sep.parkingservice.payment.PspClient.InitRequest;
 import com.sep.parkingservice.payment.PspClient.InitResponse;
@@ -29,8 +32,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Fake PSP, used until the real transaction-service has POST /api/payments (payment-contracts.md, section 6).
  * Runs only with the Spring profile "mock-psp"; in that case psp.url points here.
- * Its checkout page has three buttons that send the signed status webhook (section 4.2) and then redirect the
- * buyer back to the parking frontend (section 4.3), like the real PSP will.
+ * Its checkout page has buttons that send the signed status webhook (section 4.2) and then redirect the buyer back
+ * to the parking frontend (section 4.3), like the real PSP will. It also answers the status check (section 5).
  */
 @Slf4j
 @RestController
@@ -38,8 +41,14 @@ import tools.jackson.databind.json.JsonMapper;
 @Profile("mock-psp")
 public class MockPspController {
 
+    /** A transaction without a final status expires after 15 minutes (special case 3). */
+    private static final Duration EXPIRES_AFTER = Duration.ofMinutes(15);
+
     private final RestClient restClient;
     private final JsonMapper jsonMapper;
+
+    /** The mock's "database": last known status of every transaction, by merchantOrderId (lost on restart). */
+    private final Map<UUID, PspWebhook> transactions = new ConcurrentHashMap<>();
 
     @Value("${psp.api-key}")
     private String apiKey;
@@ -59,13 +68,32 @@ public class MockPspController {
     @PostMapping("/api/payments")
     @ResponseStatus(HttpStatus.CREATED)
     public InitResponse init(@RequestHeader("X-API-Key") String key, @RequestBody InitRequest request) {
-        if (!apiKey.equals(key)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid merchant credentials");
-        }
+        checkApiKey(key);
         UUID transactionId = UUID.randomUUID();
+        transactions.put(request.merchantOrderId(), new PspWebhook(null, transactionId.toString(),
+                request.merchantId(), request.merchantOrderId(), "CREATED", request.amount(), request.currency(),
+                null, null, Instant.now()));
         String paymentUrl = "https://localhost:8082/mock-psp/checkout?merchantOrderId=" + request.merchantOrderId()
                 + "&amount=" + request.amount() + "&currency=" + request.currency();
-        return new InitResponse(transactionId, paymentUrl, "CREATED", Instant.now().plusSeconds(15 * 60));
+        return new InitResponse(transactionId, paymentUrl, "CREATED", Instant.now().plus(EXPIRES_AFTER));
+    }
+
+    /** Status check (section 5): the webhook body without eventId. */
+    @GetMapping("/api/payments/status")
+    public PspWebhook status(@RequestHeader("X-API-Key") String key, @RequestParam String merchantId,
+                             @RequestParam UUID merchantOrderId) {
+        checkApiKey(key);
+        PspWebhook transaction = transactions.get(merchantOrderId);
+        if (transaction == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown order");
+        }
+        // the buyer never finished the payment
+        if (transaction.status().equals("CREATED")
+                && transaction.occurredAt().plus(EXPIRES_AFTER).isBefore(Instant.now())) {
+            transaction = withStatus(transaction, "EXPIRED", null);
+            transactions.put(merchantOrderId, transaction);
+        }
+        return transaction;
     }
 
     /** Fake checkout page where the buyer is sent. */
@@ -81,7 +109,9 @@ public class MockPspController {
                 + "<input type='hidden' name='currency' value='" + HtmlUtils.htmlEscape(currency) + "'>"
                 + "<button name='status' value='SUCCESS'>Pay (success)</button> "
                 + "<button name='status' value='FAILED'>Fail</button> "
-                + "<button name='status' value='ERROR'>Error</button>"
+                + "<button name='status' value='ERROR'>Error</button> "
+                // special case 5: the payment succeeds but the webhook never arrives - the status check finds it
+                + "<button name='status' value='SUCCESS_WEBHOOK_LOST'>Pay, but the webhook is lost</button>"
                 + "</form>";
     }
 
@@ -89,25 +119,20 @@ public class MockPspController {
     @PostMapping("/checkout")
     public ResponseEntity<Void> finish(@RequestParam UUID merchantOrderId, @RequestParam String amount,
                                        @RequestParam String currency, @RequestParam String status) {
+        boolean webhookLost = status.equals("SUCCESS_WEBHOOK_LOST");
+        if (webhookLost) {
+            status = "SUCCESS";
+        }
         String eventId = UUID.randomUUID().toString();
         PspWebhook webhook = new PspWebhook(eventId, UUID.randomUUID().toString(), "PARKING-001", merchantOrderId,
                 status, amount, currency, "CARD", "SUCCESS".equals(status) ? "GTX-MOCK-" + eventId : null,
                 Instant.now());
-        String body = jsonMapper.writeValueAsString(webhook);
-        String timestamp = String.valueOf(Instant.now().getEpochSecond());
-        try {
-            restClient.post()
-                    .uri(webhookUrl)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .header("X-PSP-Event-Id", eventId)
-                    .header("X-PSP-Timestamp", timestamp)
-                    .header("X-PSP-Signature", "sha256=" + WebhookController.hmacSha256(hmacSecret, timestamp + "." + body))
-                    .body(body)
-                    .retrieve()
-                    .toBodilessEntity();
-        } catch (RestClientException e) {
-            // the real PSP would retry later; the result page then still shows "pending"
-            log.warn("Mock PSP could not deliver the webhook: {}", e.getMessage());
+        transactions.put(merchantOrderId, withStatus(webhook, status, webhook.globalTransactionId()));
+
+        if (webhookLost) {
+            log.info("Mock PSP: webhook for order {} is 'lost' on purpose", merchantOrderId);
+        } else {
+            sendWebhook(webhook);
         }
 
         String page = switch (status) {
@@ -117,5 +142,36 @@ public class MockPspController {
         };
         URI redirect = URI.create(frontendUrl + "/payment/" + page + "?merchantOrderId=" + merchantOrderId);
         return ResponseEntity.status(HttpStatus.FOUND).location(redirect).build();
+    }
+
+    private void sendWebhook(PspWebhook webhook) {
+        String body = jsonMapper.writeValueAsString(webhook);
+        String timestamp = String.valueOf(Instant.now().getEpochSecond());
+        try {
+            restClient.post()
+                    .uri(webhookUrl)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .header("X-PSP-Event-Id", webhook.eventId())
+                    .header("X-PSP-Timestamp", timestamp)
+                    .header("X-PSP-Signature", "sha256=" + WebhookController.hmacSha256(hmacSecret, timestamp + "." + body))
+                    .body(body)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException e) {
+            // the real PSP would retry later; the status check also finds the result
+            log.warn("Mock PSP could not deliver the webhook: {}", e.getMessage());
+        }
+    }
+
+    /** Copy of the transaction with a new status (records cannot be changed), without eventId. */
+    private static PspWebhook withStatus(PspWebhook t, String status, String globalTransactionId) {
+        return new PspWebhook(null, t.transactionId(), t.merchantId(), t.merchantOrderId(), status, t.amount(),
+                t.currency(), t.paymentMethod(), globalTransactionId, t.occurredAt());
+    }
+
+    private void checkApiKey(String key) {
+        if (!apiKey.equals(key)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid merchant credentials");
+        }
     }
 }
