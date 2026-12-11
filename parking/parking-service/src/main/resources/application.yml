@@ -51,6 +51,13 @@ psp:
   url: ${PSP_URL:https://localhost:9000}
   merchant-id: PARKING-001
   api-key: ${PSP_API_KEY:dev-api-key-parking}
+  # signs the status webhooks (payment-contracts.md, section 4.2)
+  hmac-secret: ${PSP_HMAC_SECRET:dev-hmac-secret-parking}
+
+# used only with the "mock-psp" profile (MockPspController)
+mock-psp:
+  webhook-url: ${MOCK_PSP_WEBHOOK_URL:https://localhost:8082/api/psp-webhook/payments}
+  frontend-url: ${MOCK_PSP_FRONTEND_URL:https://localhost:4200}
 
 server:
   port: 8082

@@ -1,6 +1,7 @@
 package com.sep.parkingservice.order;
 
 import java.util.List;
+import java.util.UUID;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -9,12 +10,14 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/parking")
@@ -44,5 +47,17 @@ public class OrderController {
         return orders.findByVehicleUserIdOrderByCreatedAtDesc(Long.valueOf(jwt.getSubject())).stream()
                 .map(OrderResponse::from)
                 .toList();
+    }
+
+    /**
+     * Status of one order, for the SUCCESS / FAILED / ERROR page after the PSP redirect. The page always asks here,
+     * because anyone can open the redirect URL - only the webhook changes the status.
+     */
+    @GetMapping("/orders/{merchantOrderId}")
+    @Transactional(readOnly = true)
+    public OrderResponse one(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID merchantOrderId) {
+        return orders.findByMerchantOrderIdAndVehicleUserId(merchantOrderId, Long.valueOf(jwt.getSubject()))
+                .map(OrderResponse::from)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
     }
 }

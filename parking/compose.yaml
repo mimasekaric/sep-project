@@ -89,6 +89,7 @@ services:
       # fake PSP until transaction-service is ready; then remove the profile and use https://psp-gateway:9000
       SPRING_PROFILES_ACTIVE: mock-psp
       PSP_URL: https://parking-service:8082/mock-psp
+      MOCK_PSP_WEBHOOK_URL: https://parking-gateway:8080/api/psp-webhook/payments
     volumes:
       - ../certs/out/parking-service:/certs/parking-service:ro
       - ../certs/out/truststore.p12:/certs/truststore.p12:ro
