@@ -129,6 +129,11 @@ public class IpsQrValidator {
         return controlNumber(reference.substring(2)) == Integer.parseInt(reference.substring(0, 2));
     }
 
+    /** Builds a model 97 reference: control number + digits, e.g. "123412" -> "14123412" (RO is "97" + this). */
+    static String model97Reference(String digits) {
+        return String.format("%02d", controlNumber(digits)) + digits;
+    }
+
     /** ISO 7064 MOD 97-10, used for both rules above. */
     private static int controlNumber(String digits) {
         int remainder = new BigInteger(digits).multiply(BigInteger.valueOf(100)).mod(BigInteger.valueOf(97)).intValue();

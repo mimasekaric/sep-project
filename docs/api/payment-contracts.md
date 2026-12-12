@@ -220,6 +220,10 @@ GET https://bank-service:7000/api/psp/payments?merchantId=ACQ-100001&stan=104233
 → 200  same body as 3.2 (status can also be CREATED) · 404 no such payment (the create request never arrived → safe to create again)
 ```
 
+Implemented in bank-service (`PspStatusController`). The body is the same `PspResultNotice` the bank sends to the
+card plug-in (`stan`, `paymentId`, `status`, `globalTransactionId`, `acquirerTimestamp`). An unpaid payment past its
+`expiresAt` is saved as `EXPIRED` here. The QR plug-in asks this until the status is final (sequence 2, steps 12-13).
+
 ### 3.4 Refund (final defense)
 
 `POST /api/psp/payments/{paymentId}/refund` → `{"status": "REFUNDED"}`. It releases the reservation.
