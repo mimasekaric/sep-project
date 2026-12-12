@@ -27,11 +27,14 @@ spring:
     clients:
       ssl:
         bundle: sep
+      connect-timeout: 3s
+      read-timeout: 10s
 
 server:
   port: 9012
   ssl:
     bundle: sep
+    client-auth: want
 
 management:
   endpoints:
@@ -68,3 +71,11 @@ eureka:
     metadata-map:
       # transaction-service discovers available payment plug-ins by this key
       payment-method: QR
+
+# Acquirer bank. In Docker BANK_URL=https://bank-service:7000 (psp/compose.yaml); from the IDE it is localhost.
+bank:
+  url: ${BANK_URL:https://localhost:7000}
+
+# QR payments: the bank does not call us, we ask it for the status (sequence 2, steps 12-13)
+qr:
+  status-check-every: ${QR_STATUS_CHECK_EVERY:3s}
