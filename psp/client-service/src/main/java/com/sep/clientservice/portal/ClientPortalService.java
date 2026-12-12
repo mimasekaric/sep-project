@@ -43,7 +43,7 @@ public class ClientPortalService {
         return new ClientOverview(client.getId(), client.getName(), client.getWebhookUrl(), client.getSuccessUrl(),
                 client.getFailedUrl(), client.getErrorUrl(),
                 merchants.findByClientIdOrderByName(client.getId()).stream()
-                        .map(merchant -> merchantMethods.view(merchant, false))
+                        .map(merchant -> merchantMethods.view(merchant))
                         .toList());
     }
 

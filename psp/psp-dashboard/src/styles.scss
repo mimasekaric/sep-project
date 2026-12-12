@@ -371,6 +371,11 @@ legend {
     background: var(--danger-bg);
     color: var(--danger);
   }
+
+  &.badge-warning {
+    background: var(--warning-bg);
+    color: var(--warning-text);
+  }
 }
 
 td .badge {
@@ -482,29 +487,201 @@ table {
   font-weight: 620;
 }
 
+/* settings of a merchant's payment method */
 .config-view {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-top: 0.5rem;
+  margin-top: 0.6rem;
 }
 
-.config-edit {
-  margin-top: 0.6rem;
+.settings {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1.25rem;
+  margin: 0;
+  font-size: 0.9rem;
 
-  .actions {
-    margin-top: 0.5rem;
+  dt {
+    color: var(--text-muted);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .missing {
+    color: var(--warning-text);
+    font-weight: 560;
   }
 }
 
-.method-codes {
-  list-style: none;
-  margin: 0;
+/* label | input form: labels on the left, inputs aligned in one column */
+.settings-form {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem 1.25rem;
+  max-width: 640px;
+  margin-top: 0.9rem;
+
+  .settings-label {
+    padding-top: 0.55rem; /* level with the text inside the input */
+    font-weight: 520;
+  }
+
+  .settings-input {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  input:not([type='checkbox']) {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+
+    &:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+    }
+
+    &.invalid {
+      border-color: var(--danger);
+
+      &:focus {
+        outline-color: var(--danger);
+      }
+    }
+  }
+
+  .settings-actions {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .settings-form {
+    grid-template-columns: minmax(0, 1fr);
+
+    .settings-label {
+      padding-top: 0;
+    }
+
+    .settings-actions {
+      grid-column: 1;
+    }
+  }
+}
+
+.required {
+  color: var(--danger);
+}
+
+/* payment method cards (super admin) that expand to show their settings */
+.collapsible {
   padding: 0;
+}
+
+.collapse-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 1.1rem 1.5rem;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .chevron {
+    margin-left: auto;
+    color: var(--text-muted);
+    transition: transform 0.15s ease;
+  }
+}
+
+.collapse-title {
+  font-size: 1.1rem;
+  font-weight: 620;
+}
+
+.collapsible.open .chevron {
+  transform: rotate(180deg);
+}
+
+.collapse-body {
+  padding: 0 1.5rem 1.5rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-bottom: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.fields-table {
+  table-layout: fixed; /* same columns in every method card */
+
+  th,
+  td {
+    padding: 0.6rem 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  th:nth-child(1) {
+    width: 32%;
+  }
+
+  th:nth-child(2) {
+    width: 28%;
+  }
+
+  th:nth-child(3),
+  th:nth-child(4) {
+    width: 13%;
+  }
+
+  td:first-child {
+    font-weight: 560;
+  }
+
+  .badge {
+    margin-left: 0;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* on/off switch */

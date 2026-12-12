@@ -74,10 +74,6 @@ public final class AdminDtos {
     public record SetMethodActiveRequest(@NotNull Boolean active) {
     }
 
-    /** @param config JSON object with method settings; empty removes them */
-    public record SetMethodConfigRequest(@Size(max = 4000) String config) {
-    }
-
     /** The new API key, shown once; the old one stops working immediately. */
     public record ApiKeyResponse(Long clientId, String apiKey) {
     }
@@ -85,7 +81,37 @@ public final class AdminDtos {
     public record TemporaryPasswordResponse(String username, String temporaryPassword) {
     }
 
-    public record PaymentMethodView(Long id, String code) {
+    /** A payment method with the settings every merchant fills in for it (e.g. the bank MERCHANT_ID). */
+    public record PaymentMethodView(Long id, String code, List<FieldDefinition> fields) {
+    }
+
+    /**
+     * One setting of a payment method.
+     *
+     * @param key    name the plug-in reads the value under (e.g. {@code bankMerchantId})
+     * @param label  text shown next to the input in the Dashboard
+     * @param secret the value is stored encrypted and never shown again (API keys, passwords)
+     * @param locked  read by the plug-in code, cannot be removed
+     */
+    public record FieldDefinition(Long id, String key, String label, boolean required, boolean secret,
+                                  boolean locked) {
+    }
+
+    /** @param required / secret false when left out */
+    public record AddFieldRequest(
+            @NotBlank @Pattern(regexp = "^[a-zA-Z][a-zA-Z0-9_]{0,49}$",
+                    message = "1-50 letters, digits or '_', starting with a letter") String key,
+            @NotBlank @Size(max = 100) String label,
+            Boolean required,
+            Boolean secret) {
+
+        public boolean isRequired() {
+            return Boolean.TRUE.equals(required);
+        }
+
+        public boolean isSecret() {
+            return Boolean.TRUE.equals(secret);
+        }
     }
 
     /** A new plug-in: its code must match the plug-in's {@code payment-method} Eureka metadata. */

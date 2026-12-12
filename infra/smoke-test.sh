@@ -71,7 +71,7 @@ echo "== Databases (Flyway schema)"
 tables() { docker compose exec -T "$1" psql -U "$2" -d "$3" -Atc "select string_agg(tablename, ',' order by tablename) from pg_tables where schemaname='public'"; }
 check "user_db" "app_user" "$(tables user-db user_service user_db)"
 check "parking_db" "parking_order,parking_session,parking_zone,session_history,tariff,vehicle" "$(tables parking-db parking_service parking_db)"
-check "client_db" "client,flyway_schema_history,merchant,merchant_payment_method,payment_method,psp_user" "$(tables client-db client_service client_db)"
+check "client_db" "client,flyway_schema_history,merchant,merchant_method_config,merchant_payment_method,payment_method,payment_method_field,psp_user" "$(tables client-db client_service client_db)"
 check "transaction_db" "crypto_details,flyway_schema_history,outbox_event,payment_transaction,paypal_details,transaction_history" "$(tables transaction-db transaction_service transaction_db)"
 check "bank_db" "account,bank_customer,card,exchange_rate,flyway_schema_history,merchant,payment" "$(tables bank-db bank_service bank_db)"
 

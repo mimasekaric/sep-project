@@ -1,9 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Observable } from 'rxjs';
 
 import { PortalApi, errorMessage } from '../../core/api.service';
 import { ClientOverview, MerchantView } from '../../core/models';
-import { MerchantMethods, MethodToggle } from '../../shared/merchant-methods';
+import { MerchantMethods, MethodConfigChange, MethodToggle } from '../../shared/merchant-methods';
 
 const HTTPS_URL = /^https:\/\/[^\s/?#]+\S*$/;
 
@@ -31,7 +32,12 @@ const HTTPS_URL = /^https:\/\/[^\s/?#]+\S*$/;
             <span class="muted">MERCHANT_ID</span>
             <code class="chip">{{ merchant.merchantId }}</code>
           </div>
-          <app-merchant-methods [merchant]="merchant" [busy]="busy()" (toggled)="setActive(merchant, $event)" />
+          <app-merchant-methods
+            [merchant]="merchant"
+            [busy]="busy()"
+            (toggled)="setActive(merchant, $event)"
+            (configChanged)="setConfig(merchant, $event)"
+          />
         </section>
       }
 
@@ -91,10 +97,18 @@ export class PortalPage {
   }
 
   protected setActive(merchant: MerchantView, change: MethodToggle): void {
+    this.updateMerchant(this.api.setMethodActive(merchant.merchantId, change.code, change.active));
+  }
+
+  protected setConfig(merchant: MerchantView, change: MethodConfigChange): void {
+    this.updateMerchant(this.api.setMethodConfig(merchant.merchantId, change.code, change.values));
+  }
+
+  private updateMerchant(request: Observable<MerchantView>): void {
     this.busy.set(true);
     this.error.set(null);
     this.saved.set(false);
-    this.api.setMethodActive(merchant.merchantId, change.code, change.active).subscribe({
+    request.subscribe({
       next: (updated) => {
         const overview = this.overview()!;
         this.overview.set({

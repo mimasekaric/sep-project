@@ -49,7 +49,8 @@ Checks MERCHANT_ID + API key from a transaction init request (spec Table 1). Use
   "errorUrl": "https://localhost:4200/payment/error" }
 ```
 
-- `paymentMethods` lists only the **active** methods. These are the ones the checkout page offers.
+- `paymentMethods` lists only the **active** methods whose required settings are all filled in. These are the
+  ones the checkout page offers.
 - A wrong key, an unknown MERCHANT_ID, or a key of another client all get the same 401.
 
 ### `GET /internal/merchants/{merchantId}`
@@ -63,17 +64,34 @@ merchant.
   "webhookUrl": "https://parking-gateway:8080/api/psp-webhook/payments",
   "successUrl": "...", "failedUrl": "...", "errorUrl": "...",
   "hmacSecret": "dev-hmac-secret-parking",
-  "paymentMethods": [ { "code": "CARD", "config": "{\"bankMerchantId\":\"ACQ-100001\"}" }, ... ] }
+  "paymentMethods": [ { "code": "CARD", "config": { "bankMerchantId": "ACQ-100001" } }, ... ] }
 ```
 
-`config` is a JSON object stored as text, or `null`. Its shape belongs to the plug-in. The super admin
-edits it in the Dashboard. Conventions used so far:
+`config` is an object `{key: value}` (string values) with the settings of the method; secret settings are
+decrypted. Only active methods with every required setting filled in are listed.
 
-| Method | Config |
-|---|---|
-| CARD, QR | `{"bankMerchantId": "ACQ-100001"}`: the MERCHANT_ID agreed with the acquirer bank (spec Table 2) |
-| PAYPAL | `{"payeeEmail": "..."}` |
-| CRYPTO | `{"wallet": "..."}` |
+### Payment method settings
+
+Every payment method defines its settings (`payment_method_field`): a `key` the plug-in reads, a `label` shown in
+the Dashboard, `required`, and `secret`. The super admin adds or removes them in the Dashboard (*Payment
+methods*), so a new plug-in needs no schema or code change. Each merchant has one value per setting
+(`merchant_method_config`); the super admin and the client's administrator fill them in.
+
+- A **required** setting without a value makes the method *incomplete*: it is not offered at checkout and not
+  returned by the internal API until it is filled in.
+- A **secret** setting (e.g. a provider API key) is stored AES-256-GCM encrypted and never sent to the browser
+  again (`value: null, hasValue: true`). Saving it empty keeps the stored value.
+- A **locked** setting is read by the plug-in code (the ones in the table below). It cannot be removed (409);
+  settings the super admin adds later are not locked.
+- Values are at most 500 characters; unknown keys are rejected (400).
+
+Locked settings (read by the plug-ins):
+
+| Method | Key | Meaning |
+|---|---|---|
+| CARD, QR | `bankMerchantId` | the MERCHANT_ID agreed with the acquirer bank (spec Table 2) |
+| PAYPAL | `payeeEmail` | PayPal account that receives the money |
+| CRYPTO | `wallet` | wallet address |
 
 ## Dashboard API (through psp-gateway, `https://localhost:9000`)
 
@@ -104,19 +122,24 @@ login ──► PASSWORD_CHANGE ──► change-password ──┐      (only o
   - A new client must change the password at the first login.
 - Wrong password and wrong MFA code both return 401. The Dashboard does not treat that as an expired session.
 
+| Method | Path | Role | Body / result |
+|---|---|---|---|
 | GET | `/api/admin/clients` | SUPER_ADMIN | list of clients |
 | POST | `/api/admin/clients` | SUPER_ADMIN | register a client with its first merchant and administrator; returns the MERCHANT_ID, API key, HMAC secret and temporary password **once** |
-| GET | `/api/admin/clients/{id}` | SUPER_ADMIN | merchants (with method config), administrators |
+| GET | `/api/admin/clients/{id}` | SUPER_ADMIN | merchants (methods with their settings), administrators |
 | POST | `/api/admin/clients/{id}/merchants` | SUPER_ADMIN | add a merchant `{name, paymentMethods}` |
 | POST | `/api/admin/clients/{id}/api-key` | SUPER_ADMIN | new API key (shown once); the old one stops working at once |
 | POST | `/api/admin/users/{id}/reset-password` | SUPER_ADMIN | new temporary password; also unlocks the account (MFA stays paired) |
 | POST | `/api/admin/users/{id}/reset-mfa` | SUPER_ADMIN | 204; removes the paired app (lost phone) |
 | PUT | `/api/admin/merchants/{merchantId}/payment-methods/{code}` | SUPER_ADMIN | `{active}` |
-| PUT | `/api/admin/merchants/{merchantId}/payment-methods/{code}/config` | SUPER_ADMIN | `{config}` (JSON object as text) |
-| GET / POST | `/api/admin/payment-methods` | SUPER_ADMIN | list / add a plug-in code `{code}`, with no restart |
-| GET | `/api/clients/me` | CLIENT | own client, URLs, merchants and methods (without config) |
+| PUT | `/api/admin/merchants/{merchantId}/payment-methods/{code}/config` | SUPER_ADMIN | `{values: {key: value}}`; 400 if a required setting stays empty |
+| GET / POST | `/api/admin/payment-methods` | SUPER_ADMIN | list (with settings) / add a plug-in code `{code}`, with no restart |
+| POST | `/api/admin/payment-methods/{code}/fields` | SUPER_ADMIN | new setting `{key, label, required, secret}`; 409 if the key exists |
+| DELETE | `/api/admin/payment-methods/{code}/fields/{fieldId}` | SUPER_ADMIN | removes the setting and every merchant's value of it; 409 for a locked setting |
+| GET | `/api/clients/me` | CLIENT | own client, URLs, merchants and methods with their settings (secrets never) |
 | PUT | `/api/clients/me/urls` | CLIENT | `{webhookUrl, successUrl, failedUrl, errorUrl}` (https only) |
 | PUT | `/api/clients/me/merchants/{merchantId}/payment-methods/{code}` | CLIENT | `{active}`; a method the merchant never had is subscribed on activation |
+| PUT | `/api/clients/me/merchants/{merchantId}/payment-methods/{code}/config` | CLIENT | `{values: {key: value}}`, as for the super admin |
 
 **Rule from the spec:** a merchant always keeps at least one active method. Deactivating the last one returns
 409. Changes take a row lock on the merchant, so two parallel deactivations cannot both pass the check.
@@ -135,5 +158,6 @@ login ──► PASSWORD_CHANGE ──► change-password ──┐      (only o
 
 Every change is written to the `AUDIT` logger as ECS JSON (`event.action`, `event.outcome`, `user.name`),
 for example `user-login`, `user-login-password`, `mfa-setup-confirm`, `mfa-verify`, `mfa-reset`,
-`client-register`, `api-key-rotate` and `payment-method-deactivate`.
+`client-register`, `api-key-rotate`, `payment-method-deactivate`, `payment-method-config` and
+`payment-method-field-add`.
 No password, key, secret, MFA code or token is ever logged.
