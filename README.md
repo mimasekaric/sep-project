@@ -42,8 +42,9 @@ Every frontend is a separate Angular 21 application with its own `package.json`.
 | | status-check-service | 9004 | |
 | | card / qr / paypal / crypto plug-in | 9011–9014 | |
 | | RabbitMQ (AMQPS / management) | 5671 / 15671 | |
-| Bank | bank-frontend (payment form) | 4203 | |
+| Bank | bank-frontend (card form `/pay`, QR page `/qr`) | 4203 | |
 | | bank-service | 7000 | bank_db (5437) |
+| | bank-mobile (Expo app, see [its README](bank/bank-mobile/README.md)) / its HTTP dev proxy | 8090 / 7080 | |
 | Logging | Kibana / Elasticsearch (profile `logging`) | 5601 / 9200 | |
 
 ## Prerequisites

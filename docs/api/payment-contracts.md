@@ -224,7 +224,22 @@ Implemented in bank-service (`PspStatusController`). The body is the same `PspRe
 card plug-in (`stan`, `paymentId`, `status`, `globalTransactionId`, `acquirerTimestamp`). An unpaid payment past its
 `expiresAt` is saved as `EXPIRED` here. The QR plug-in asks this until the status is final (sequence 2, steps 12-13).
 
-### 3.4 Refund (final defense)
+### 3.4 Mobile bank app (bank-mobile → bank-service, QR step 4)
+
+Owner: Nikola. `Authorization: Bearer <token>` on everything except login; the token lasts 30 min.
+
+| Request | Response |
+|---|---|
+| `POST /api/mobile/login {username, password}` | `{token, name, expiresAt}` · 401 `INVALID_LOGIN` |
+| `POST /api/mobile/logout` | 204 |
+| `GET /api/mobile/accounts` | `[{accountNumber, balance, currency}]` |
+| `POST /api/mobile/qr/preview {qrText}` | `{paymentId, payeeName, payeeAccount, amountRsd, purpose, payerAccount, payerBalance}` · 400 `INVALID_QR` |
+| `POST /api/mobile/qr/pay {qrText}` | `{status: RESERVED\|DECLINED\|EXPIRED, amountRsd, balance}` · 409 `PAYMENT_ALREADY_PROCESSED` |
+
+The bank finds the payment by the payee account (`R`) and the STAN in the reference (`RO`), and refuses a code
+whose amount (`I`) differs from the stored one. It pays from the logged-in customer's RSD account.
+
+### 3.5 Refund (final defense)
 
 `POST /api/psp/payments/{paymentId}/refund` → `{"status": "REFUNDED"}`. It releases the reservation.
 
