@@ -4,6 +4,7 @@ import java.util.stream.Collectors;
 
 import com.sep.transactionservice.checkout.CheckoutException;
 import com.sep.transactionservice.checkout.TransactionNotFoundException;
+import com.sep.transactionservice.merchant.MerchantServiceUnavailableException;
 import com.sep.transactionservice.plugin.PluginUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,5 +86,9 @@ public class ApiExceptionHandler {
 
     private static ResponseEntity<ErrorResponse> error(HttpStatus status, String code, String message) {
         return ResponseEntity.status(status).body(ErrorResponse.of(code, message));
+    }
+    @ExceptionHandler(MerchantServiceUnavailableException.class)
+    public ResponseEntity<ErrorResponse> merchantServiceUnavailable(MerchantServiceUnavailableException e) {
+        return error(HttpStatus.BAD_GATEWAY, "MERCHANT_SERVICE_UNAVAILABLE", e.getMessage());
     }
 }
