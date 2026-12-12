@@ -27,6 +27,7 @@ Columns are translated the same way (e.g. `pocetak`/`kraj` → `start_time`/`end
 | `payment_transaction.public_id` (UUID, unique) | the checkout URL must not contain a guessable sequential id |
 | `payment_transaction.expires_at` | abandoned payments expire (special case 3) |
 | `payment` (bank): `UNIQUE (merchant_id, stan)` | a repeated PSP request never creates a second payment |
+| new table `mobile_session` (bank, `V2__mobile_session.sql`): `token_hash`, `customer_id`, `expires_at` | logins of the mobile banking app; only the SHA-256 hash of the login token is stored |
 | `psp_user.failed_login_attempts`, `locked_until` | account lockout after failed logins (PCI DSS 8.3.4) |
 | `vehicle`: `UNIQUE (user_id, license_plate)` | the same vehicle cannot be added twice |
 | `merchant_id` always means the MERCHANT_ID string of the specification; foreign keys to a merchant use this unique column (`merchant_payment_method.merchant_id`, bank `payment.merchant_id`) | in English the diagram's `prodavac_id` / `trgovac_id` and `merchant_id` would mean two different things |

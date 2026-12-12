@@ -41,6 +41,16 @@ public class BankException extends RuntimeException {
         return new BankException(HttpStatus.CONFLICT, "PAYMENT_ALREADY_PROCESSED", "Payment was already processed");
     }
 
+    /** Mobile app login: wrong username or password (the same message for both). */
+    public static BankException invalidLogin() {
+        return new BankException(HttpStatus.UNAUTHORIZED, "INVALID_LOGIN", "Wrong username or password");
+    }
+
+    /** Scanned text is not a valid IPS QR code of a payment in this bank. */
+    public static BankException invalidQr(String message) {
+        return new BankException(HttpStatus.BAD_REQUEST, "INVALID_QR", message);
+    }
+
     public HttpStatus getStatus() {
         return status;
     }

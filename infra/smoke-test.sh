@@ -73,7 +73,7 @@ check "user_db" "app_user" "$(tables user-db user_service user_db)"
 check "parking_db" "parking_order,parking_session,parking_zone,session_history,tariff,vehicle" "$(tables parking-db parking_service parking_db)"
 check "client_db" "client,flyway_schema_history,merchant,merchant_payment_method,payment_method,psp_user" "$(tables client-db client_service client_db)"
 check "transaction_db" "crypto_details,flyway_schema_history,outbox_event,payment_transaction,paypal_details,transaction_history" "$(tables transaction-db transaction_service transaction_db)"
-check "bank_db" "account,bank_customer,card,exchange_rate,flyway_schema_history,merchant,payment" "$(tables bank-db bank_service bank_db)"
+check "bank_db" "account,bank_customer,card,exchange_rate,flyway_schema_history,merchant,mobile_session,payment" "$(tables bank-db bank_service bank_db)"
 
 echo "== RabbitMQ"
 conns=$(docker compose exec -T rabbitmq rabbitmqctl list_connections ssl ssl_protocol -q 2>/dev/null)
