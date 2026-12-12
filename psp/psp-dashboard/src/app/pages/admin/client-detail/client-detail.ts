@@ -67,7 +67,6 @@ interface Revealed {
           <app-merchant-methods
             [merchant]="merchant"
             [busy]="busy()"
-            [editableConfig]="true"
             (toggled)="setActive(merchant, $event)"
             (configChanged)="setConfig(merchant, $event)"
           />
@@ -172,7 +171,7 @@ export class ClientDetailPage implements OnInit {
   }
 
   protected setConfig(merchant: MerchantView, change: MethodConfigChange): void {
-    this.run(this.api.setMethodConfig(merchant.merchantId, change.code, change.config), (updated) =>
+    this.run(this.api.setMethodConfig(merchant.merchantId, change.code, change.values), (updated) =>
       this.replaceMerchant(updated),
     );
   }

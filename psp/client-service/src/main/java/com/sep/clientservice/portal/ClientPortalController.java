@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.sep.clientservice.auth.TokenService;
 import com.sep.clientservice.merchant.MerchantDtos.MerchantView;
+import com.sep.clientservice.merchant.MerchantDtos.SetMethodConfigRequest;
 import com.sep.clientservice.merchant.MerchantPaymentMethodService;
 import com.sep.clientservice.portal.PortalDtos.ClientOverview;
 import com.sep.clientservice.portal.PortalDtos.SetMethodActiveRequest;
@@ -46,6 +47,13 @@ public class ClientPortalController {
     public MerchantView setMethodActive(@AuthenticationPrincipal Jwt jwt, @PathVariable String merchantId,
                                         @PathVariable String code, @Valid @RequestBody SetMethodActiveRequest request) {
         return merchantMethods.setActive(merchantId, clientId(jwt), code, request.active(), jwt.getSubject());
+    }
+
+    /** Settings of a subscribed method (bank MERCHANT_ID, PayPal account...); required ones cannot be left empty. */
+    @PutMapping("/merchants/{merchantId}/payment-methods/{code}/config")
+    public MerchantView setMethodConfig(@AuthenticationPrincipal Jwt jwt, @PathVariable String merchantId,
+                                        @PathVariable String code, @Valid @RequestBody SetMethodConfigRequest request) {
+        return merchantMethods.setConfig(merchantId, clientId(jwt), code, request.values(), jwt.getSubject());
     }
 
     private static Long clientId(Jwt jwt) {

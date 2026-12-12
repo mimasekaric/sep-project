@@ -7,7 +7,7 @@
 --   Online Parking dev-api-key-parking · Demo Web Shop dev-api-key-webshop · City Garages dev-api-key-garages
 --   Book Store dev-api-key-books · Event Tickets dev-api-key-tickets
 -- HMAC secrets are readable here (the merchant side needs them: Online Parking dev-hmac-secret-parking, ...);
--- client-service encrypts them at startup (PlainSecretEncryptor). config_enc holds no secrets yet and stays plain.
+-- client-service encrypts them at startup (PlainSecretEncryptor).
 -- The webhook / redirect URLs are placeholders until the parking endpoints exist.
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -65,22 +65,40 @@ VALUES (1, 1, 'PARKING-001', 'Online Parking'),
        (5, 4, 'BOOKS-001', 'Book Store')
 ON CONFLICT DO NOTHING;
 
--- CARD / QR config holds the MERCHANT_ID agreed with the acquirer bank (spec Table 2), see bank-db merchant.
--- The PayPal e-mail and the crypto wallet are placeholders for the PayPal sandbox and the testnet.
-INSERT INTO merchant_payment_method (merchant_id, payment_method_id, active, config_enc)
-SELECT m.merchant_id, pm.id, m.active, m.config
-FROM (VALUES ('PARKING-001', 'CARD', TRUE, '{"bankMerchantId":"ACQ-100001"}'),
-             ('PARKING-001', 'QR', TRUE, '{"bankMerchantId":"ACQ-100001"}'),
-             ('PARKING-001', 'PAYPAL', TRUE, '{"payeeEmail":"parking-merchant@example.com"}'),
-             ('PARKING-001', 'CRYPTO', TRUE, '{"wallet":"REPLACE-WITH-TESTNET-ADDRESS"}'),
-             ('WEBSHOP-001', 'CARD', TRUE, '{"bankMerchantId":"ACQ-100002"}'),
-             ('WEBSHOP-001', 'PAYPAL', TRUE, '{"payeeEmail":"webshop-merchant@example.com"}'),
-             ('GARAGE-001', 'PAYPAL', TRUE, '{"payeeEmail":"garage-north@example.com"}'),
-             ('GARAGE-002', 'PAYPAL', TRUE, '{"payeeEmail":"garage-south@example.com"}'),
-             ('GARAGE-002', 'CRYPTO', FALSE, '{"wallet":"REPLACE-WITH-TESTNET-ADDRESS"}'),
-             ('BOOKS-001', 'CRYPTO', TRUE, '{"wallet":"REPLACE-WITH-TESTNET-ADDRESS"}'))
-         AS m(merchant_id, code, active, config)
+INSERT INTO merchant_payment_method (merchant_id, payment_method_id, active)
+SELECT m.merchant_id, pm.id, m.active
+FROM (VALUES ('PARKING-001', 'CARD', TRUE),
+             ('PARKING-001', 'QR', TRUE),
+             ('PARKING-001', 'PAYPAL', TRUE),
+             ('PARKING-001', 'CRYPTO', TRUE),
+             ('WEBSHOP-001', 'CARD', TRUE),
+             ('WEBSHOP-001', 'PAYPAL', TRUE),
+             ('GARAGE-001', 'PAYPAL', TRUE),
+             ('GARAGE-002', 'PAYPAL', TRUE),
+             ('GARAGE-002', 'CRYPTO', FALSE),
+             ('BOOKS-001', 'CRYPTO', TRUE))
+         AS m(merchant_id, code, active)
          JOIN payment_method pm ON pm.code = m.code
+ON CONFLICT DO NOTHING;
+
+-- Method settings (fields are defined in V3__payment_method_fields.sql).
+-- CARD / QR: the MERCHANT_ID agreed with the acquirer bank (spec Table 2), see bank-db merchant.
+-- The PayPal e-mail and the crypto wallet are placeholders for the PayPal sandbox and the testnet.
+INSERT INTO merchant_method_config (merchant_id, payment_method_id, field_id, field_value)
+SELECT v.merchant_id, f.payment_method_id, f.id, v.field_value
+FROM (VALUES ('PARKING-001', 'CARD', 'bankMerchantId', 'ACQ-100001'),
+             ('PARKING-001', 'QR', 'bankMerchantId', 'ACQ-100001'),
+             ('PARKING-001', 'PAYPAL', 'payeeEmail', 'parking-merchant@example.com'),
+             ('PARKING-001', 'CRYPTO', 'wallet', 'REPLACE-WITH-TESTNET-ADDRESS'),
+             ('WEBSHOP-001', 'CARD', 'bankMerchantId', 'ACQ-100002'),
+             ('WEBSHOP-001', 'PAYPAL', 'payeeEmail', 'webshop-merchant@example.com'),
+             ('GARAGE-001', 'PAYPAL', 'payeeEmail', 'garage-north@example.com'),
+             ('GARAGE-002', 'PAYPAL', 'payeeEmail', 'garage-south@example.com'),
+             ('GARAGE-002', 'CRYPTO', 'wallet', 'REPLACE-WITH-TESTNET-ADDRESS'),
+             ('BOOKS-001', 'CRYPTO', 'wallet', 'REPLACE-WITH-TESTNET-ADDRESS'))
+         AS v(merchant_id, code, field_key, field_value)
+         JOIN payment_method pm ON pm.code = v.code
+         JOIN payment_method_field f ON f.payment_method_id = pm.id AND f.field_key = v.field_key
 ON CONFLICT DO NOTHING;
 
 SELECT setval(pg_get_serial_sequence('client', 'id'), (SELECT max(id) FROM client));

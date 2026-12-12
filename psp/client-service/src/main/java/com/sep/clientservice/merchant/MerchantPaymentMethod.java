@@ -25,8 +25,4 @@ public class MerchantPaymentMethod {
     /** At least one method of a merchant must stay active (spec) - enforced in the service layer. */
     @Column(nullable = false)
     private boolean active = true;
-
-    /** Encrypted method specific settings (bank MERCHANT_ID, PayPal account, wallet, ...). */
-    @Column(columnDefinition = "text")
-    private String configEnc;
 }

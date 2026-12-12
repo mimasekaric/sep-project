@@ -33,12 +33,24 @@ export interface MfaSetupResponse {
   otpauthUri: string;
 }
 
+/** One setting of a payment method with the merchant's value. */
+export interface FieldState {
+  key: string;
+  label: string;
+  required: boolean;
+  /** Stored encrypted; the value is never sent, only hasValue */
+  secret: boolean;
+  value: string | null;
+  hasValue: boolean;
+}
+
 export interface MethodState {
   code: string;
   subscribed: boolean;
   active: boolean;
-  /** JSON object as text; only in admin views */
-  config: string | null;
+  /** Every required setting has a value */
+  configured: boolean;
+  fields: FieldState[];
 }
 
 export interface MerchantView {
@@ -99,9 +111,28 @@ export interface RegisterClientResponse {
   temporaryPassword: string;
 }
 
+/** A setting every merchant of a payment method fills in. */
+export interface FieldDefinition {
+  id: number;
+  key: string;
+  label: string;
+  required: boolean;
+  secret: boolean;
+  /** Read by the plug-in code: cannot be removed */
+  locked: boolean;
+}
+
 export interface PaymentMethodView {
   id: number;
   code: string;
+  fields: FieldDefinition[];
+}
+
+export interface AddFieldRequest {
+  key: string;
+  label: string;
+  required: boolean;
+  secret: boolean;
 }
 
 export interface ApiKeyResponse {

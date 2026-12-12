@@ -1,6 +1,7 @@
 package com.sep.clientservice.internal;
 
 import java.util.List;
+import java.util.Map;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -20,7 +21,8 @@ public final class InternalDtos {
     /**
      * A valid merchant. No secrets: this is what transaction-service needs to accept a payment.
      *
-     * @param paymentMethods codes of the active payment methods (shown on the checkout page)
+     * @param paymentMethods codes of the active payment methods with all required settings filled in
+     *                       (shown on the checkout page)
      */
     public record AuthenticatedMerchant(
             Long clientId,
@@ -37,7 +39,7 @@ public final class InternalDtos {
      * Everything the PSP needs to process a payment of a merchant and to notify the client.
      *
      * @param hmacSecret     signs the status webhook (notification-service)
-     * @param paymentMethods active methods with their settings (plug-ins)
+     * @param paymentMethods active methods with all required settings filled in, with the settings (plug-ins)
      */
     public record MerchantDetails(
             Long clientId,
@@ -52,7 +54,7 @@ public final class InternalDtos {
             List<MethodConfig> paymentMethods) {
     }
 
-    /** @param config JSON object with the method settings, or null */
-    public record MethodConfig(String code, String config) {
+    /** @param config the method settings as {key: value} (e.g. {"bankMerchantId": "ACQ-100001"}), secrets decrypted */
+    public record MethodConfig(String code, Map<String, String> config) {
     }
 }

@@ -9,11 +9,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sep.clientservice.admin.AdminDtos.AddFieldRequest;
 import com.sep.clientservice.admin.AdminDtos.AddMerchantRequest;
 import com.sep.clientservice.admin.AdminDtos.AddPaymentMethodRequest;
 import com.sep.clientservice.admin.AdminDtos.ApiKeyResponse;
 import com.sep.clientservice.admin.AdminDtos.ClientDetail;
 import com.sep.clientservice.admin.AdminDtos.ClientSummary;
+import com.sep.clientservice.admin.AdminDtos.FieldDefinition;
 import com.sep.clientservice.admin.AdminDtos.PaymentMethodView;
 import com.sep.clientservice.admin.AdminDtos.RegisterClientRequest;
 import com.sep.clientservice.admin.AdminDtos.RegisterClientResponse;
@@ -26,10 +28,13 @@ import com.sep.clientservice.common.Audit;
 import com.sep.clientservice.common.FieldEncryption;
 import com.sep.clientservice.common.Secrets;
 import com.sep.clientservice.merchant.Merchant;
+import com.sep.clientservice.merchant.MerchantMethodConfigRepository;
 import com.sep.clientservice.merchant.MerchantDtos.MerchantView;
 import com.sep.clientservice.merchant.MerchantPaymentMethodService;
 import com.sep.clientservice.merchant.MerchantRepository;
 import com.sep.clientservice.merchant.PaymentMethod;
+import com.sep.clientservice.merchant.PaymentMethodField;
+import com.sep.clientservice.merchant.PaymentMethodFieldRepository;
 import com.sep.clientservice.merchant.PaymentMethodRepository;
 import com.sep.clientservice.user.PspRole;
 import com.sep.clientservice.user.PspUser;
@@ -50,6 +55,8 @@ public class AdminService {
     private final MerchantRepository merchants;
     private final PspUserRepository users;
     private final PaymentMethodRepository paymentMethods;
+    private final PaymentMethodFieldRepository fields;
+    private final MerchantMethodConfigRepository configs;
     private final MerchantPaymentMethodService merchantMethods;
     private final PasswordEncoder passwordEncoder;
     private final FieldEncryption encryption;
@@ -112,7 +119,7 @@ public class AdminService {
         Client client = client(clientId);
         Instant now = Instant.now();
         List<MerchantView> merchantViews = merchants.findByClientIdOrderByName(clientId).stream()
-                .map(merchant -> merchantMethods.view(merchant, true))
+                .map(merchant -> merchantMethods.view(merchant))
                 .toList();
         List<UserView> userViews = users.findByClientIdOrderByUsername(clientId).stream()
                 .map(user -> new UserView(user.getId(), user.getUsername(), user.isMustChangePassword(), user.isMfaEnabled(),
@@ -127,7 +134,7 @@ public class AdminService {
     public MerchantView addMerchant(Long clientId, AddMerchantRequest request, String admin) {
         Merchant merchant = createMerchant(client(clientId), request.name().trim(), request.paymentMethods());
         Audit.success("merchant-add", admin, "client.id", clientId, "merchant.id", merchant.getMerchantId());
-        return merchantMethods.view(merchant, true);
+        return merchantMethods.view(merchant);
     }
 
     /** Replaces the API key of a client (lost or leaked key); the old one stops working at once. */
@@ -173,7 +180,7 @@ public class AdminService {
     @Transactional(readOnly = true)
     public List<PaymentMethodView> listPaymentMethods() {
         return paymentMethods.findAllByOrderByCode().stream()
-                .map(method -> new PaymentMethodView(method.getId(), method.getCode()))
+                .map(this::methodView)
                 .toList();
     }
 
@@ -187,7 +194,63 @@ public class AdminService {
         method.setCode(request.code());
         paymentMethods.save(method);
         Audit.success("payment-method-add", admin, "payment.method", method.getCode());
-        return new PaymentMethodView(method.getId(), method.getCode());
+        return methodView(method);
+    }
+
+    /**
+     * New setting of a payment method; every merchant of the method can fill it in at once.
+     * A new required field makes the method "incomplete" for merchants until they fill it in.
+     */
+    @Transactional
+    public PaymentMethodView addField(String code, AddFieldRequest request, String admin) {
+        PaymentMethod method = paymentMethod(code);
+        if (fields.existsByPaymentMethodIdAndFieldKey(method.getId(), request.key())) {
+            throw ApiException.conflict("The payment method already has the setting " + request.key());
+        }
+        PaymentMethodField field = new PaymentMethodField();
+        field.setPaymentMethod(method);
+        field.setFieldKey(request.key());
+        field.setLabel(request.label().trim());
+        field.setRequired(request.isRequired());
+        field.setSecret(request.isSecret());
+        fields.save(field);
+        Audit.success("payment-method-field-add", admin, "payment.method", method.getCode(), "field", field.getFieldKey());
+        return methodView(method);
+    }
+
+    /**
+     * Removes a setting of a payment method together with the values merchants entered for it.
+     * Locked settings (read by the plug-in code, e.g. CARD bankMerchantId) cannot be removed.
+     */
+    @Transactional
+    public PaymentMethodView removeField(String code, Long fieldId, String admin) {
+        PaymentMethod method = paymentMethod(code);
+        PaymentMethodField field = fields.findByIdAndPaymentMethodId(fieldId, method.getId())
+                .orElseThrow(() -> ApiException.notFound("Setting not found"));
+        if (field.isLocked()) {
+            Audit.failure("payment-method-field-remove", admin, "locked field",
+                    "payment.method", method.getCode(), "field", field.getFieldKey());
+            throw ApiException.conflict(field.getLabel() + " is used by the " + method.getCode()
+                    + " plug-in and cannot be removed");
+        }
+        configs.deleteByFieldId(field.getId());
+        fields.delete(field);
+        fields.flush();
+        Audit.success("payment-method-field-remove", admin, "payment.method", method.getCode(), "field", field.getFieldKey());
+        return methodView(method);
+    }
+
+    private PaymentMethodView methodView(PaymentMethod method) {
+        List<FieldDefinition> definitions = fields.findByPaymentMethodIdOrderById(method.getId()).stream()
+                .map(f -> new FieldDefinition(f.getId(), f.getFieldKey(), f.getLabel(), f.isRequired(), f.isSecret(),
+                        f.isLocked()))
+                .toList();
+        return new PaymentMethodView(method.getId(), method.getCode(), definitions);
+    }
+
+    private PaymentMethod paymentMethod(String code) {
+        return paymentMethods.findByCode(code)
+                .orElseThrow(() -> ApiException.notFound("Payment method not found"));
     }
 
     private Merchant createMerchant(Client client, String name, List<String> codes) {

@@ -1,6 +1,8 @@
 package com.sep.clientservice.internal;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,6 +20,7 @@ import com.sep.clientservice.internal.InternalDtos.MethodConfig;
 import com.sep.clientservice.merchant.Merchant;
 import com.sep.clientservice.merchant.MerchantPaymentMethod;
 import com.sep.clientservice.merchant.MerchantPaymentMethodRepository;
+import com.sep.clientservice.merchant.MerchantPaymentMethodService;
 import com.sep.clientservice.merchant.MerchantRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -29,6 +32,7 @@ public class InternalMerchantService {
 
     private final MerchantRepository merchants;
     private final MerchantPaymentMethodRepository merchantMethods;
+    private final MerchantPaymentMethodService methodSettings;
     private final FieldEncryption encryption;
 
     /**
@@ -56,16 +60,21 @@ public class InternalMerchantService {
         Merchant merchant = merchants.findByMerchantId(merchantId)
                 .orElseThrow(() -> ApiException.notFound("Merchant not found"));
         Client client = merchant.getClient();
+        Map<Long, Map<String, String>> settings = methodSettings.decryptedSettings(merchantId);
         List<MethodConfig> methods = activeMethods(merchant).stream()
-                .map(m -> new MethodConfig(m.getPaymentMethod().getCode(), m.getConfigEnc()))
+                .map(m -> new MethodConfig(m.getPaymentMethod().getCode(),
+                        settings.getOrDefault(m.getPaymentMethod().getId(), Map.of())))
                 .toList();
         return new MerchantDetails(client.getId(), client.getName(), merchant.getMerchantId(), merchant.getName(),
                 client.getWebhookUrl(), client.getSuccessUrl(), client.getFailedUrl(), client.getErrorUrl(),
                 encryption.decrypt(client.getHmacSecretEnc()), methods);
     }
 
+    /** Active methods with every required setting filled in; the others cannot process a payment yet. */
     private List<MerchantPaymentMethod> activeMethods(Merchant merchant) {
+        Set<Long> incomplete = methodSettings.incompleteMethodIds(merchant.getMerchantId());
         return merchantMethods.findByIdMerchantIdAndActiveTrue(merchant.getMerchantId()).stream()
+                .filter(m -> !incomplete.contains(m.getPaymentMethod().getId()))
                 .sorted((a, b) -> a.getPaymentMethod().getCode().compareTo(b.getPaymentMethod().getCode()))
                 .toList();
     }

@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import {
+  AddFieldRequest,
   ApiKeyResponse,
   ClientDetail,
   ClientOverview,
@@ -55,10 +56,10 @@ export class AdminApi {
     );
   }
 
-  setMethodConfig(merchantId: string, code: string, config: string): Observable<MerchantView> {
+  setMethodConfig(merchantId: string, code: string, values: Record<string, string>): Observable<MerchantView> {
     return this.http.put<MerchantView>(
       `/api/admin/merchants/${encodeURIComponent(merchantId)}/payment-methods/${encodeURIComponent(code)}/config`,
-      { config },
+      { values },
     );
   }
 
@@ -68,6 +69,16 @@ export class AdminApi {
 
   addPaymentMethod(code: string): Observable<PaymentMethodView> {
     return this.http.post<PaymentMethodView>('/api/admin/payment-methods', { code });
+  }
+
+  addField(code: string, field: AddFieldRequest): Observable<PaymentMethodView> {
+    return this.http.post<PaymentMethodView>(`/api/admin/payment-methods/${encodeURIComponent(code)}/fields`, field);
+  }
+
+  removeField(code: string, fieldId: number): Observable<PaymentMethodView> {
+    return this.http.delete<PaymentMethodView>(
+      `/api/admin/payment-methods/${encodeURIComponent(code)}/fields/${fieldId}`,
+    );
   }
 }
 
@@ -88,6 +99,13 @@ export class PortalApi {
     return this.http.put<MerchantView>(
       `/api/clients/me/merchants/${encodeURIComponent(merchantId)}/payment-methods/${encodeURIComponent(code)}`,
       { active },
+    );
+  }
+
+  setMethodConfig(merchantId: string, code: string, values: Record<string, string>): Observable<MerchantView> {
+    return this.http.put<MerchantView>(
+      `/api/clients/me/merchants/${encodeURIComponent(merchantId)}/payment-methods/${encodeURIComponent(code)}/config`,
+      { values },
     );
   }
 }
