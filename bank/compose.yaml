@@ -70,5 +70,17 @@ services:
     depends_on:
       - bank-service
 
+  # DEVELOPMENT ONLY: HTTP -> HTTPS proxy for the Expo Go mobile app (see the config file).
+  bank-mobile-dev-proxy:
+    restart: unless-stopped
+    image: nginx:1.29-alpine
+    volumes:
+      - ./mobile-dev-proxy:/etc/nginx/templates:ro
+      - ../certs/out/bank-frontend:/certs:ro
+    ports:
+      - "7080:7080"
+    depends_on:
+      - bank-service
+
 volumes:
   bank-db-data:

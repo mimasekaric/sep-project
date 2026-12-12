@@ -1,0 +1,29 @@
+# DEVELOPMENT ONLY: plain HTTP entry for the Expo Go mobile app.
+#
+# Expo Go cannot trust our own CA, so the phone talks HTTP to this proxy on the local network,
+# and the proxy talks HTTPS to bank-service (verified against our CA). Only /api/mobile/ is
+# forwarded; every other path returns 404. Remove this container once the app is a
+# development build that trusts our CA directly.
+
+server {
+    listen 7080;
+
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $bank bank-service:7000;
+
+    location /api/mobile/ {
+        proxy_pass https://$bank;
+
+        proxy_ssl_verify              on;
+        proxy_ssl_trusted_certificate /certs/ca.crt;
+        proxy_ssl_server_name         on;
+        proxy_ssl_name                bank-service;
+
+        proxy_set_header X-Real-IP       $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location / {
+        return 404;
+    }
+}
