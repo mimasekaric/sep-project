@@ -1,0 +1,26 @@
+// same look as the card form (payment-form.scss)
+.bank {
+  max-width: 440px;
+  margin: 48px auto;
+  padding: 0 16px;
+  font-family: system-ui, sans-serif;
+}
+header { display: flex; justify-content: space-between; align-items: center; }
+.bank-name { font-weight: 600; }
+.ips { color: #1a4fa3; font-weight: 600; }
+.summary { text-align: center; margin: 24px 0 8px; }
+.merchant { color: #555; margin: 0; }
+.amount { font-size: 2rem; font-weight: 600; margin: 4px 0; }
+.original { color: #555; margin: 0; font-size: 0.9rem; }
+.timer, .hint, .waiting { text-align: center; color: #555; }
+.qr { display: block; margin: 8px auto; width: 280px; height: 280px; }
+.waiting { font-style: italic; }
+details { margin-top: 16px; font-size: 0.9rem; }
+summary { cursor: pointer; color: #1a4fa3; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+dt { color: #555; }
+dd { margin: 0; }
+.qr-text { word-break: break-all; font-family: monospace; font-size: 0.8rem; color: #555; }
+.info, .error { text-align: center; margin-top: 24px; }
+.success { color: #1b7f3b; }
+.error { color: #b00020; }

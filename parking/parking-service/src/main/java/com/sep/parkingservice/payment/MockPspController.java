@@ -65,7 +65,7 @@ public class MockPspController {
     }
 
     /** Same answer as the real PSP gives for a new transaction (section 1). */
-    @PostMapping("/api/payments")
+    @PostMapping("/api/payments/init")
     @ResponseStatus(HttpStatus.CREATED)
     public InitResponse init(@RequestHeader("X-API-Key") String key, @RequestBody InitRequest request) {
         checkApiKey(key);

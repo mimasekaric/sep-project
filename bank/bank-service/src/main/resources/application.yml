@@ -67,6 +67,8 @@ management:
 bank:
   # payment form (bank-frontend): PAYMENT_URL = <payment-form-url>/<paymentId>
   payment-form-url: ${BANK_PAYMENT_FORM_URL:https://localhost:4203/pay}
+  # QR payments (method QR): PAYMENT_URL = <qr-page-url>/<paymentId>, the page with the IPS QR code
+  qr-page-url: ${BANK_QR_PAGE_URL:https://localhost:4203/qr}
   # one form = one payment, valid for a limited time (spec 4d)
   payment-ttl: 10m
   # after paying, the buyer returns to the PSP result page: <psp-return-url>/<paymentId> (step 7)
