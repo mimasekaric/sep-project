@@ -11,10 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-/**
- * Forwards the bank's result to transaction-service, found through Eureka (any running instance).
- * The injected builder presents the card-plugin certificate and trusts only our CA.
- */
+
 @Component
 public class TransactionServiceClient {
 

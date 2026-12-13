@@ -20,9 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.util.UriComponentsBuilder;
 
-/**
- * The PSP checkout page: what the buyer sees and which payment method they choose (sequence 1, step 5).
- */
+
 @Service
 public class CheckoutService {
 
@@ -57,10 +55,7 @@ public class CheckoutService {
         return new CheckoutResponse(t.getPublicId(), merchant.merchantName(), t.getAmount(), t.getCurrency(),
             status, t.getExpiresAt(), methods);
     }
-    /**
-     * The buyer is back from the bank (sequence 1, steps 12-13). Found by the bank's PAYMENT_ID, because that
-     * is the only id the bank knows. The redirect URLs are the client's pre-agreed ones (Table 1, note b).
-     */
+
     public CheckoutResultResponse getResult(String paymentId) {
         PaymentTransaction t = transactions.findByPaymentId(paymentId)
             .orElseThrow(TransactionNotFoundException::new);
@@ -83,11 +78,7 @@ public class CheckoutService {
         return new CheckoutResultResponse(status, redirectUrl);
     }
 
-    /**
-     * The buyer chose a payment method (sequence 1, steps 5-8).
-     * One STAN per transaction, forever. A repeated click sends the bank the same request with the same STAN,
-     * and the bank (UNIQUE merchant_id + stan) returns the same payment and page, never a second one (spec case 4).
-     */
+
     public ChooseMethodResponse chooseMethod(UUID transactionId, String method) {
         PaymentTransaction t = findTransaction(transactionId);
         checkCanPay(t, method);
@@ -116,7 +107,7 @@ public class CheckoutService {
         return new ChooseMethodResponse(answer.paymentUrl());
     }
 
-    /** Expired, finished, or already being paid with another method: not allowed. */
+
     private void checkCanPay(PaymentTransaction t, String method) {
         TransactionStatus status = effectiveStatus(t);
         if (status == TransactionStatus.EXPIRED) {
@@ -150,7 +141,7 @@ public class CheckoutService {
         return t;
     }
 
-    /** PAYMENT_ID of the bank (ER model: transakcija.payment_id). The same STAN always gives the same id. */
+
     private void savePaymentId(UUID transactionId, String paymentId) {
         try {
             tx.executeWithoutResult(status -> {
@@ -168,10 +159,7 @@ public class CheckoutService {
         return transactions.findByPublicId(transactionId).orElseThrow(TransactionNotFoundException::new);
     }
 
-    /**
-     * An open transaction whose time has run out is shown as EXPIRED, even before
-     * a scheduled job changes it in the database (spec case 3).
-     */
+
     static TransactionStatus effectiveStatus(PaymentTransaction t) {
         if (isOpen(t.getStatus()) && t.getExpiresAt().isBefore(Instant.now())) {
             return TransactionStatus.EXPIRED;

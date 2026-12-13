@@ -10,11 +10,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
-/**
- * Transaction initialization sent by a merchant (spec Table 1).
- * SUCCESS/FAILED/ERROR URLs are not sent: they are stored per client in client-db (Table 1, note b).
- * The API key is not part of the body: it comes in the X-API-Key header.
- */
+
 public record InitPaymentRequest(
 
     @NotBlank @Size(max = 50)

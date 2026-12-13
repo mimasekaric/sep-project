@@ -20,10 +20,7 @@ import com.sep.transactionservice.transaction.TransactionHistory;
 import com.sep.transactionservice.transaction.TransactionHistoryRepository;
 import com.sep.transactionservice.transaction.TransactionStatus;
 
-/**
- * Transaction initialization (spec Table 1, sequence 1 steps 2-3).
- * Idempotent: the same merchantId + merchantOrderId always returns the same transaction (spec case 4).
- */
+
 @Service
 public class PaymentInitService {
 
@@ -81,7 +78,7 @@ public class PaymentInitService {
         }
     }
 
-    /** Runs inside one database transaction: the transaction and its first history row are saved together. */
+
     private PaymentTransaction create(InitPaymentRequest request) {
         PaymentTransaction t = new PaymentTransaction();
         t.setPublicId(UUID.randomUUID());
@@ -102,7 +99,7 @@ public class PaymentInitService {
         return t;
     }
 
-    /** The amount and currency of an order can never change (spec case 1). */
+
     private PaymentTransaction sameOrConflict(PaymentTransaction t, InitPaymentRequest request) {
         boolean sameAmount = t.getAmount().compareTo(request.amount()) == 0;
         boolean sameCurrency = t.getCurrency().equals(request.currency());

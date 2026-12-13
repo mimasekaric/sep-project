@@ -13,11 +13,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-/**
- * Merchant data from client-service (internal API, docs/api/client-service.md).
- * mTLS: the injected builder uses SSL bundle "sep", so client-service sees the transaction-service certificate.
- * client-service is found in Eureka, the same way as the plug-ins (PluginClient).
- */
+
 @Component
 public class ClientServiceMerchantClient implements MerchantClient {
 
@@ -50,7 +46,7 @@ public class ClientServiceMerchantClient implements MerchantClient {
         this.restClient = restClientBuilder.build();
     }
 
-    /** POST /internal/merchants/authenticate: 401 for an unknown merchant or a wrong API key. */
+
     @Override
     public MerchantInfo verify(String merchantId, String apiKey) {
         if (merchantId == null || apiKey == null || apiKey.isBlank()) {
@@ -76,7 +72,7 @@ public class ClientServiceMerchantClient implements MerchantClient {
         }
     }
 
-    /** GET /internal/merchants/{merchantId}: active methods with their settings, e.g. CARD {bankMerchantId}. */
+
     @Override
     public MerchantInfo getMerchant(String merchantId) {
         try {
@@ -95,7 +91,7 @@ public class ClientServiceMerchantClient implements MerchantClient {
         }
     }
 
-    /** A running client-service instance from Eureka; a random one if there are several. */
+
     private ServiceInstance clientService() {
         List<ServiceInstance> instances = discoveryClient.getInstances(SERVICE_ID);
         if (instances.isEmpty()) {

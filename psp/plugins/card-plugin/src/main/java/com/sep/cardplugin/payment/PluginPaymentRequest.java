@@ -10,9 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 
-/**
- * Request from transaction-service (format D). config holds the merchant's bank MERCHANT_ID (bankMerchantId).
- */
+
 public record PluginPaymentRequest(
     @NotNull UUID transactionId,
     @NotNull Map<String, String> config,

@@ -7,9 +7,7 @@ import java.util.UUID;
 
 import com.sep.transactionservice.transaction.TransactionStatus;
 
-/**
- * Data for the checkout page. The amount comes from the PSP database, never from the browser.
- */
+
 public record CheckoutResponse(
     UUID transactionId,
     String merchantName,
