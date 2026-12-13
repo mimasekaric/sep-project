@@ -5,7 +5,7 @@ export function digitsOnly(value: string | null | undefined): string {
   return (value ?? '').replace(/[\s-]/g, '');
 }
 
-/** Luhn formula (spec 4b): from the right, double every second digit, subtract 9 if > 9; the sum must end in 0. */
+
 export function luhnValid(pan: string): boolean {
   let sum = 0;
   let double = false;
@@ -25,7 +25,7 @@ export function luhnValid(pan: string): boolean {
 
 export type CardBrand = 'VISA' | 'MASTERCARD' | null;
 
-/** Accepted brands, recognized by the first digits of the card number. */
+
 export function cardBrand(value: string | null | undefined): CardBrand {
   const pan = digitsOnly(value);
   if (/^4/.test(pan)) {
@@ -41,7 +41,7 @@ export function cardBrand(value: string | null | undefined): CardBrand {
 export const panValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const pan = digitsOnly(control.value);
   if (!pan) {
-    return null; // Validators.required reports an empty field
+    return null; 
   }
   if (!/^\d{13,19}$/.test(pan)) {
     return { panFormat: true };
@@ -52,7 +52,7 @@ export const panValidator: ValidatorFn = (control: AbstractControl): ValidationE
   return luhnValid(pan) ? null : { luhn: true };
 };
 
-/** MM/YY (spec 4c): month 01-12; the card is valid until the last day of that month. */
+
 export const expiryValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const value: string = control.value ?? '';
   if (!value) {
@@ -64,7 +64,7 @@ export const expiryValidator: ValidatorFn = (control: AbstractControl): Validati
   }
   const month = Number(match[1]);
   const year = 2000 + Number(match[2]);
-  // JavaScript months start at 0, so (year, month, 1) is the first day AFTER the card's last month
+
   const firstInvalidDay = new Date(year, month, 1);
   return new Date() < firstInvalidDay ? null : { expired: true };
 };
