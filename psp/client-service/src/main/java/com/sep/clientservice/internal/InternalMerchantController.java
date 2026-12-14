@@ -34,9 +34,12 @@ public class InternalMerchantController {
         return service.authenticate(request, caller.getName());
     }
 
-    /** URLs, webhook secret and active methods with their settings. 404 if the merchant does not exist. */
+    /**
+     * URLs, webhook secret and active methods with their settings. 404 if the merchant does not exist.
+     * The webhook (HMAC) secret is included only for notification-service, the service that signs the webhooks.
+     */
     @GetMapping("/{merchantId}")
-    public MerchantDetails details(@PathVariable String merchantId) {
-        return service.details(merchantId);
+    public MerchantDetails details(Principal caller, @PathVariable String merchantId) {
+        return service.details(merchantId, caller.getName());
     }
 }

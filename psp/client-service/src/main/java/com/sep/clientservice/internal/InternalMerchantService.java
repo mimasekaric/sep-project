@@ -30,6 +30,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class InternalMerchantService {
 
+    /**
+     * Certificate CN of the only service that signs the status webhooks, so the only one that gets the client's
+     * HMAC secret (PCI DSS 7: access only for those who need it).
+     */
+    static final String WEBHOOK_SENDER = "notification-service";
+
     private final MerchantRepository merchants;
     private final MerchantPaymentMethodRepository merchantMethods;
     private final MerchantPaymentMethodService methodSettings;
@@ -55,8 +61,12 @@ public class InternalMerchantService {
                 methods, client.getSuccessUrl(), client.getFailedUrl(), client.getErrorUrl());
     }
 
+    /**
+     * @param caller certificate CN of the calling PSP service; the HMAC secret is decrypted and returned only for
+     *               {@link #WEBHOOK_SENDER}, every other caller gets {@code null}
+     */
     @Transactional(readOnly = true)
-    public MerchantDetails details(String merchantId) {
+    public MerchantDetails details(String merchantId, String caller) {
         Merchant merchant = merchants.findByMerchantId(merchantId)
                 .orElseThrow(() -> ApiException.notFound("Merchant not found"));
         Client client = merchant.getClient();
@@ -65,9 +75,10 @@ public class InternalMerchantService {
                 .map(m -> new MethodConfig(m.getPaymentMethod().getCode(),
                         settings.getOrDefault(m.getPaymentMethod().getId(), Map.of())))
                 .toList();
+        String hmacSecret = WEBHOOK_SENDER.equals(caller) ? encryption.decrypt(client.getHmacSecretEnc()) : null;
         return new MerchantDetails(client.getId(), client.getName(), merchant.getMerchantId(), merchant.getName(),
                 client.getWebhookUrl(), client.getSuccessUrl(), client.getFailedUrl(), client.getErrorUrl(),
-                encryption.decrypt(client.getHmacSecretEnc()), methods);
+                hmacSecret, methods);
     }
 
     /** Active methods with every required setting filled in; the others cannot process a payment yet. */
