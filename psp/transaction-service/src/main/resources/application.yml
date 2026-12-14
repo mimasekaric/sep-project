@@ -55,6 +55,9 @@ server:
   port: 9002
   ssl:
     bundle: sep
+    # mTLS: the payment plug-ins authenticate with their client certificate on /internal/**.
+    # 'want' (not 'need') so that psp-gateway and the browser pages keep working with plain TLS on /api/**.
+    client-auth: want
 
 management:
   endpoints:
