@@ -1,0 +1,58 @@
+<main class="bank">
+  <header>
+    <p class="bank-name">Acquirer banka</p>
+    <p class="ips">IPS QR</p>
+  </header>
+
+  @if (payment(); as p) {
+    <section class="summary">
+      <p class="merchant">{{ p.payeeName }}</p>
+      <p class="amount">{{ p.amountRsd | number: '1.2-2' }} RSD</p>
+      @if (p.currency !== 'RSD') {
+        <!-- IPS works only in dinars: the bank converted the order's amount with its own rate -->
+        <p class="original">{{ p.amount | number: '1.2-2' }} {{ p.currency }} po kursu banke</p>
+      }
+    </section>
+
+    @switch (p.status) {
+      @case ('CREATED') {
+        @if (secondsLeft() > 0) {
+          <p class="timer">Preostalo vrijeme: <strong>{{ countdown() }}</strong></p>
+          @if (qrImage(); as image) {
+            <img class="qr" [src]="image" alt="IPS QR kod za plaćanje" />
+          }
+          <p class="hint">Otvorite mobilnu aplikaciju banke, prijavite se i skenirajte kod.</p>
+          <p class="waiting">Čekamo potvrdu plaćanja…</p>
+
+          <details>
+            <summary>Podaci o uplati</summary>
+            <dl>
+              <dt>Primalac</dt><dd>{{ p.payeeName }}</dd>
+              <dt>Račun primaoca</dt><dd>{{ formatAccount(p.payeeAccount) }}</dd>
+              <dt>Iznos</dt><dd>{{ p.amountRsd | number: '1.2-2' }} RSD</dd>
+            </dl>
+            <!-- for testing on one computer: the mobile app can take this text instead of the camera -->
+            <p class="qr-text">{{ p.qrText }}</p>
+          </details>
+        } @else {
+          <p class="info">Vrijeme za plaćanje je isteklo. Vraćamo vas…</p>
+        }
+      }
+      @case ('RESERVED') {
+        <p class="info success">Plaćanje je uspješno. Vraćamo vas na stranicu prodavca…</p>
+      }
+      @case ('EXPIRED') {
+        <p class="info">Vrijeme za plaćanje je isteklo. Vraćamo vas…</p>
+      }
+      @default {
+        <p class="info">Plaćanje nije uspjelo. Vraćamo vas…</p>
+      }
+    }
+  } @else if (!error()) {
+    <p>Učitavanje…</p>
+  }
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+</main>

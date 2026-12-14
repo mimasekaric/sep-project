@@ -82,7 +82,7 @@ export class PaymentForm implements OnDestroy {
       cardHolderName: v.cardHolderName.trim(),
       expiry: v.expiry,
     };
-    // card data does not stay in the page after it is sent
+
     this.form.reset();
     this.form.disable();
 
@@ -95,13 +95,13 @@ export class PaymentForm implements OnDestroy {
   private messageOf(err: HttpErrorResponse): string {
     switch (err.error?.code) {
       case 'PAYMENT_NOT_FOUND':
-        return 'Plaćanje ne postoji.';
+        return 'This payment does not exist.';
       case 'PAYMENT_EXPIRED':
-        return 'Vrijeme za plaćanje je isteklo.';
+        return 'The time for this payment has expired.';
       case 'PAYMENT_ALREADY_PROCESSED':
-        return 'Ovo plaćanje je već obrađeno.';
+        return 'This payment has already been processed.';
       default:
-        return 'Plaćanje trenutno nije moguće. Vratite se u aplikaciju prodavca.';
+        return 'Payment is not possible right now. Please return to the merchant app.';
     }
   }
 }

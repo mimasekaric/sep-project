@@ -22,15 +22,11 @@ import com.sep.bankservice.account.CardHasher;
 import com.sep.bankservice.account.CardRepository;
 import com.sep.bankservice.exchangerate.ExchangeRateRepository;
 
-/**
- * Card payment at the bank (spec step 5): checks the card, checks the funds with the account locked,
- * reserves the funds. Reserving completes the purchase (spec note: no clearing and settlement).
- */
 @Service
 public class CardPaymentService {
 
     private static final Logger log = LoggerFactory.getLogger(CardPaymentService.class);
-    /** Security relevant events (PCI DSS 10): never card data. */
+
     private static final Logger audit = LoggerFactory.getLogger("AUDIT");
     private static final DateTimeFormatter MM_YY = DateTimeFormatter.ofPattern("MM/yy");
     private static final String BANK_CURRENCY = "RSD";
@@ -54,21 +50,21 @@ public class CardPaymentService {
         this.pspReturnUrl = pspReturnUrl;
     }
 
-    /** One database transaction: the payment row and the buyer's account stay locked until the end. */
+
     @Transactional
     public PaymentResultResponse pay(UUID paymentId, CardPaymentRequest card) {
-        // 1. one form = one attempt (spec 4d): a parallel request waits here, then sees the final status
+        // 1. one form = one attempt: a parallel request waits here, then sees the final status
         Payment payment = payments.findForUpdate(paymentId).orElseThrow(BankException::paymentNotFound);
         if (payment.getStatus() != PaymentStatus.CREATED) {
             throw BankException.paymentAlreadyProcessed();
         }
 
-        // 2. the form is valid only until expires_at (spec 4d)
+        // 2. the form is valid only until expires_at
         if (payment.getExpiresAt().isBefore(Instant.now())) {
             return finish(payment, PaymentStatus.EXPIRED, "FORM_EXPIRED");
         }
 
-        // 3. the same checks as the form, again on the server (spec 4b, 4c)
+        // 3. the same checks as the form, again on the server
         if (!luhnValid(card.pan())) {
             return finish(payment, PaymentStatus.DECLINED, "LUHN");
         }
@@ -90,7 +86,7 @@ public class CardPaymentService {
             return finish(payment, PaymentStatus.DECLINED, "CARD_DATA_MISMATCH");
         }
 
-        // 5. funds, with the buyer's account locked (spec case 8)
+        // 5. funds, with the buyer's account locked
         Account account = accounts.findForUpdate(c.getAccount().getId()).orElseThrow();
         BigDecimal charge = convert(payment.getAmount(), payment.getCurrency(), account.getCurrency());
         if (account.getBalance().compareTo(charge) < 0) {
@@ -98,13 +94,13 @@ public class CardPaymentService {
         }
 
         // 6. reservation: the money leaves the buyer's balance for this payment.
-        //    The merchant's account is NOT updated here (PLAN.md: 2000 parallel payments, one row).
+
         account.setBalance(account.getBalance().subtract(charge));
         payment.setPayerAccount(account);
         return finish(payment, PaymentStatus.RESERVED, "OK");
     }
 
-    /** Final status + GLOBAL_TRANSACTION_ID + ACQUIRER_TIMESTAMP (spec step 5) and an audit entry. */
+
     private PaymentResultResponse finish(Payment payment, PaymentStatus status, String reason) {
         payment.setStatus(status);
         payment.setGlobalTransactionId("GTX-" + UUID.randomUUID());
@@ -115,7 +111,7 @@ public class CardPaymentService {
         return new PaymentResultResponse(status, pspReturnUrl + "/" + payment.getPaymentId());
     }
 
-    /** Amount in the account's currency through RSD, with the bank's rate (ER: kursna_lista). */
+
     private BigDecimal convert(BigDecimal amount, String from, String to) {
         if (from.equals(to)) {
             return amount;
@@ -133,10 +129,6 @@ public class CardPaymentService {
             .getRate();
     }
 
-    /**
-     * Luhn formula (spec 4b), checked again on the server: the form in the browser can be bypassed.
-     * From the right, every second digit is doubled (minus 9 if greater than 9); the sum must end in 0.
-     */
     private static boolean luhnValid(String pan) {
         int sum = 0;
         boolean doubleIt = false;

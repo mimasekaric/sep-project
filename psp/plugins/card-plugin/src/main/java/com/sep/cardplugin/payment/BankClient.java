@@ -8,10 +8,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-/**
- * Calls the acquirer bank over mTLS: the injected builder uses SSL bundle "sep", whose keystore holds
- * the card-plugin certificate, so the bank can authenticate the PSP (spec step 3a).
- */
+
 @Component
 public class BankClient {
 
@@ -23,10 +20,7 @@ public class BankClient {
         this.restClient = restClientBuilder.baseUrl(bankUrl).build();
     }
 
-    /**
-     * If the bank does not answer, the SAME request is sent once more: the bank keeps UNIQUE (merchant_id, stan),
-     * so a repeated request returns the same payment instead of creating a second one (spec Table 2).
-     */
+
     public BankPaymentResponse createPayment(BankPaymentRequest request) {
         try {
             return send(request);

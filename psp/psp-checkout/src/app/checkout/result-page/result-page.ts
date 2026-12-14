@@ -4,7 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { CheckoutApi } from '../checkout-api';
 
-/** The buyer is back from the bank (sequence 1, steps 12-13): wait for the final status, then go to the merchant. */
+
 @Component({
   selector: 'app-result-page',
   templateUrl: './result-page.html',
@@ -19,12 +19,12 @@ export class ResultPage {
   private timer?: ReturnType<typeof setTimeout>;
   private attempts = 0;
 
-  protected readonly message = signal('Obrađujemo plaćanje…');
+  protected readonly message = signal('Processing your payment…');
   protected readonly waiting = signal(true);
   protected readonly failed = signal(false);
 
   constructor() {
-    // leaving the page stops the waiting
+
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
     this.check();
   }
@@ -36,8 +36,8 @@ export class ResultPage {
         if (res.redirectUrl) {
           this.message.set(
             res.status === 'SUCCESS'
-              ? 'Plaćanje je uspješno. Vraćamo vas prodavcu…'
-              : 'Plaćanje nije uspjelo. Vraćamo vas prodavcu…',
+              ? 'Payment successful. Taking you back to the merchant…'
+              : 'Payment failed. Taking you back to the merchant…',
           );
           window.location.href = res.redirectUrl;
         } else if (this.attempts < ResultPage.MAX_ATTEMPTS) {
@@ -45,7 +45,7 @@ export class ResultPage {
         } else {
           this.waiting.set(false);
           this.message.set(
-            'Plaćanje se još obrađuje. Prodavac će dobiti potvrdu čim banka završi, nemojte plaćati ponovo.',
+            'Your payment is still being processed. The merchant will be notified as soon as the bank finishes. Please do not pay again.',
           );
         }
       },
@@ -53,7 +53,7 @@ export class ResultPage {
         this.waiting.set(false);
         this.failed.set(true);
         this.message.set(
-          err.status === 404 ? 'Plaćanje ne postoji.' : 'Došlo je do greške. Vratite se u aplikaciju prodavca.',
+          err.status === 404 ? 'This payment does not exist.' : 'Something went wrong. Please return to the merchant app.',
         );
       },
     });

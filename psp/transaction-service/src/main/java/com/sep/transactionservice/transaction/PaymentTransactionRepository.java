@@ -19,4 +19,7 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 
     Optional<PaymentTransaction> findByPaymentId(String paymentId);
 
+    /** Status check by GLOBAL_TRANSACTION_ID (spec 6b), only among the merchant's own transactions. */
+    Optional<PaymentTransaction> findByMerchantIdAndGlobalTransactionId(String merchantId, String globalTransactionId);
+
 }

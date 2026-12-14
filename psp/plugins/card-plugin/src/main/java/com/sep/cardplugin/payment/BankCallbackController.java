@@ -14,10 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 
-/**
- * The bank reports the final status of a card payment (spec step 6, sequence 1 step 10).
- * Only the bank's certificate is accepted here (SecurityConfig).
- */
+
 @RestController
 public class BankCallbackController {
 

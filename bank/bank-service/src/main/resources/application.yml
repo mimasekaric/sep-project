@@ -67,11 +67,13 @@ management:
 bank:
   # payment form (bank-frontend): PAYMENT_URL = <payment-form-url>/<paymentId>
   payment-form-url: ${BANK_PAYMENT_FORM_URL:https://localhost:4203/pay}
-  # one form = one payment, valid for a limited time (spec 4d)
+  # QR payments (method QR): PAYMENT_URL = <qr-page-url>/<paymentId>, the page with the IPS QR code
+  qr-page-url: ${BANK_QR_PAGE_URL:https://localhost:4203/qr}
+  # one form = one payment, valid for a limited time
   payment-ttl: 10m
-  # after paying, the buyer returns to the PSP result page: <psp-return-url>/<paymentId> (step 7)
+  # after paying, the buyer returns to the PSP result page: <psp-return-url>/<paymentId>
   psp-return-url: ${BANK_PSP_RETURN_URL:https://localhost:4201/result}
   # key of the card number hash (HMAC-SHA256), the same as in db/seed (from .env)
   pan-hmac-key: ${PAN_HMAC_KEY}
-  # final status of a CARD payment goes to the PSP card plug-in (spec step 6), over mTLS with the bank certificate
+  # final status of a CARD payment goes to the PSP card plug-in, over mTLS with the bank certificate
   psp-card-callback-url: ${BANK_PSP_CARD_CALLBACK_URL:https://localhost:9011/api/card/callback}

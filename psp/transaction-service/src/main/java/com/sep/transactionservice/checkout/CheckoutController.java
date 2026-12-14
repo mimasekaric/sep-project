@@ -5,10 +5,7 @@ import java.util.UUID;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * Called by the PSP checkout page (psp-checkout) through psp-gateway. No API key: the buyer has none,
- * the random transaction UUID is what gives access.
- */
+
 @RestController
 @RequestMapping("/api/checkout")
 public class CheckoutController {

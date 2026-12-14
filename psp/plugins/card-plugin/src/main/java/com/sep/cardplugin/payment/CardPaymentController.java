@@ -9,10 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 
-/**
- * Plug-in endpoint called by transaction-service (same path for every plug-in: /api/plugin/payments).
- * Translates format D into the bank's Table 2. The plug-in never sees card data: the buyer enters it at the bank.
- */
+
 @RestController
 public class CardPaymentController {
 

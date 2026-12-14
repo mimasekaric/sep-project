@@ -5,7 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { CheckoutApi, CheckoutData } from '../checkout-api';
 
-/** PSP checkout page: the buyer sees the merchant and amount and chooses a payment method (sequence 1, step 5). */
+
 @Component({
   selector: 'app-checkout-page',
   imports: [DecimalPipe, DatePipe],
@@ -18,14 +18,14 @@ export class CheckoutPage {
 
   protected readonly checkout = signal<CheckoutData | null>(null);
   protected readonly error = signal<string | null>(null);
-  /** true after the first click: one click = one request (spec case 4) */
+
   protected readonly busy = signal(false);
 
   protected readonly methodLabels: Record<string, string> = {
-    CARD: 'Platna kartica',
-    QR: 'IPS QR kod',
+    CARD: 'Payment card',
+    QR: 'IPS QR code',
     PAYPAL: 'PayPal',
-    CRYPTO: 'Kriptovaluta',
+    CRYPTO: 'Cryptocurrency',
   };
 
   constructor() {
@@ -46,7 +46,7 @@ export class CheckoutPage {
     this.busy.set(true);
     this.error.set(null);
     this.api.chooseMethod(this.transactionId, method).subscribe({
-      // leave the PSP: the bank page (or another payment page) takes over
+ 
       next: (res) => (window.location.href = res.redirectUrl),
       error: (err: HttpErrorResponse) => {
         this.error.set(this.messageOf(err));
@@ -58,30 +58,30 @@ export class CheckoutPage {
   protected statusMessage(status: string): string {
     switch (status) {
       case 'SUCCESS':
-        return 'Ova transakcija je već plaćena.';
+        return 'This transaction has already been paid.';
       case 'EXPIRED':
-        return 'Vrijeme za plaćanje je isteklo. Vratite se u aplikaciju prodavca i pokušajte ponovo.';
+        return 'The time for payment has expired. Please return to the merchant app and try again.';
       default:
-        return 'Plaćanje nije moguće. Vratite se u aplikaciju prodavca.';
+        return 'Payment is not possible. Please return to the merchant app.';
     }
   }
 
-  /** User-friendly message from the backend error code (format J); never shows technical details. */
+ 
   private messageOf(err: HttpErrorResponse): string {
     switch (err.error?.code) {
       case 'TRANSACTION_NOT_FOUND':
       case 'INVALID_PARAMETER':
-        return 'Transakcija ne postoji.';
+        return 'This transaction does not exist.';
       case 'TRANSACTION_EXPIRED':
-        return 'Vrijeme za plaćanje je isteklo.';
+        return 'The time for payment has expired.';
       case 'TRANSACTION_NOT_PAYABLE':
-        return 'Ova transakcija je već završena.';
+        return 'This transaction has already been completed.';
       case 'METHOD_ALREADY_CHOSEN':
-        return 'Za ovu transakciju je već izabran drugi način plaćanja.';
+        return 'Another payment method has already been chosen for this transaction.';
       case 'PAYMENT_METHOD_UNAVAILABLE':
-        return 'Ovaj način plaćanja trenutno nije dostupan. Pokušajte ponovo za nekoliko trenutaka.';
+        return 'This payment method is not available right now. Please try again in a few moments.';
       default:
-        return 'Došlo je do greške. Pokušajte ponovo.';
+        return 'Something went wrong. Please try again.';
     }
   }
 }

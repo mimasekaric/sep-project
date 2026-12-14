@@ -50,7 +50,7 @@ Final statuses never change, except `SUCCESS` → `REFUNDED`.
 Owners: Nikola (caller), Mima (transaction-service).
 
 ```
-POST https://localhost:9000/api/payments          (psp-gateway → transaction-service; route /api/payments/** exists)
+POST https://localhost:9000/api/payments/init     (psp-gateway → transaction-service; route /api/payments/** exists)
 X-API-Key: dev-api-key-parking
 Content-Type: application/json
 
@@ -220,7 +220,26 @@ GET https://bank-service:7000/api/psp/payments?merchantId=ACQ-100001&stan=104233
 → 200  same body as 3.2 (status can also be CREATED) · 404 no such payment (the create request never arrived → safe to create again)
 ```
 
-### 3.4 Refund (final defense)
+Implemented in bank-service (`PspStatusController`). The body is the same `PspResultNotice` the bank sends to the
+card plug-in (`stan`, `paymentId`, `status`, `globalTransactionId`, `acquirerTimestamp`). An unpaid payment past its
+`expiresAt` is saved as `EXPIRED` here. The QR plug-in asks this until the status is final (sequence 2, steps 12-13).
+
+### 3.4 Mobile bank app (bank-mobile → bank-service, QR step 4)
+
+Owner: Nikola. `Authorization: Bearer <token>` on everything except login; the token lasts 30 min.
+
+| Request | Response |
+|---|---|
+| `POST /api/mobile/login {username, password}` | `{token, name, expiresAt}` · 401 `INVALID_LOGIN` |
+| `POST /api/mobile/logout` | 204 |
+| `GET /api/mobile/accounts` | `[{accountNumber, balance, currency}]` |
+| `POST /api/mobile/qr/preview {qrText}` | `{paymentId, payeeName, payeeAccount, amountRsd, purpose, payerAccount, payerBalance}` · 400 `INVALID_QR` |
+| `POST /api/mobile/qr/pay {qrText}` | `{status: RESERVED\|DECLINED\|EXPIRED, amountRsd, balance}` · 409 `PAYMENT_ALREADY_PROCESSED` |
+
+The bank finds the payment by the payee account (`R`) and the STAN in the reference (`RO`), and refuses a code
+whose amount (`I`) differs from the stored one. It pays from the logged-in customer's RSD account.
+
+### 3.5 Refund (final defense)
 
 `POST /api/psp/payments/{paymentId}/refund` → `{"status": "REFUNDED"}`. It releases the reservation.
 
@@ -230,10 +249,18 @@ Owners: notification-service (PSP side, together) → Nikola (parking-service).
 
 ### 4.1 Inside the PSP: RabbitMQ (transaction-service → notification-service)
 
-The outbox publishes to exchange `payment.status` (topic), routing key `status.<clientId>`.
-The message is the webhook body below plus `clientId`. notification-service looks up `webhookUrl` and `hmacSecret`
-with `GET /internal/merchants/{merchantId}` (client-service).
-Using one queue / consumer per client keeps a slow client from delaying the others (performance tests 2 and 3).
+transaction-service saves the status event in `outbox_event` in the same database transaction as the status change.
+`OutboxPublisher` sends unsent events every 2 s to exchange `payment.status` (topic), routing key
+`status.<merchantId>`, and marks them as sent. The message body is the outbox payload (`PaymentStatusEvent`), the
+AMQP `messageId` is the event id (made from the outbox row id, so it is the same if the event is sent again).
+If RabbitMQ is down the events stay unsent and are sent later.
+
+notification-service reads queue `payment.status.webhook` (bound with `status.#`), looks up `webhookUrl` and
+`hmacSecret` with `GET /internal/merchants/{merchantId}` (client-service, mTLS), turns the event into the webhook
+body below and sends it. Both services declare the exchange, queue and binding.
+
+Implemented now: one queue for all clients. Later (performance tests 2 and 3): one queue / consumer per client, so a
+slow client does not delay the others.
 
 ### 4.2 The webhook
 
@@ -273,8 +300,9 @@ The parking service must:
 4. activate the session **only** on `SUCCESS` (spec 6a); store `globalTransactionId` (spec 6b);
 5. answer quickly (< 5 s); do slow work after answering.
 
-**Retries (PSP side):** for a non-2xx answer or a timeout (5 s), retry after 10 s, 30 s, 1 min, 5 min, 15 min and
-then hourly for up to 24 h. The status check (section 5) covers anything still missed.
+**Retries (PSP side):** for a non-2xx answer or a timeout (5 s), notification-service retries after 10 s, 30 s,
+1.5 min, 4.5 min and 13.5 min (6 tries in about 20 min, `spring.rabbitmq.listener.simple.retry`), then drops the
+event. The status check (section 5) covers anything still missed.
 
 Java check for parking-service (sketch):
 
@@ -292,6 +320,9 @@ It appends `?merchantOrderId=<id>`. The parking page shows the status by asking 
 activates a session, because anyone can open that URL.
 
 ## 5. Status check (parking-service → PSP) — special case 5
+
+Implemented in transaction-service (`PaymentStatusController`). A `CREATED` transaction past its expiry time is
+reported as `EXPIRED`.
 
 ```
 GET https://localhost:9000/api/payments/status?merchantId=PARKING-001&merchantOrderId=6f1c2b8e-...

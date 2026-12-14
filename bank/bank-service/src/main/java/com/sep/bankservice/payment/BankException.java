@@ -3,7 +3,7 @@ package com.sep.bankservice.payment;
 import org.springframework.http.HttpStatus;
 
 /**
- * A request the bank refuses, with its HTTP status and code (format J).
+ * A request the bank refuses, with its HTTP status and code.
  */
 public class BankException extends RuntimeException {
 
@@ -31,14 +31,24 @@ public class BankException extends RuntimeException {
         return new BankException(HttpStatus.NOT_FOUND, "PAYMENT_NOT_FOUND", "Payment not found");
     }
 
-    /** The form is valid only until expires_at (spec 4d). */
+    /** The form is valid only until expires_at. */
     public static BankException paymentExpired() {
         return new BankException(HttpStatus.GONE, "PAYMENT_EXPIRED", "Payment form has expired");
     }
 
-    /** One form = one attempt (spec 4d). */
+    /** One form = one attempt. */
     public static BankException paymentAlreadyProcessed() {
         return new BankException(HttpStatus.CONFLICT, "PAYMENT_ALREADY_PROCESSED", "Payment was already processed");
+    }
+
+    /** Mobile app login: wrong username or password (the same message for both). */
+    public static BankException invalidLogin() {
+        return new BankException(HttpStatus.UNAUTHORIZED, "INVALID_LOGIN", "Wrong username or password");
+    }
+
+    /** Scanned text is not a valid IPS QR code of a payment in this bank. */
+    public static BankException invalidQr(String message) {
+        return new BankException(HttpStatus.BAD_REQUEST, "INVALID_QR", message);
     }
 
     public HttpStatus getStatus() {

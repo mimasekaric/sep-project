@@ -12,6 +12,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.sep.bankservice.exchangerate.ExchangeRateService;
 import com.sep.bankservice.merchant.MerchantRepository;
 
 /**
@@ -28,17 +29,23 @@ public class PspPaymentService {
     private final TransactionTemplate tx;
     private final String paymentFormUrl;
     private final Duration paymentTtl;
+    private final ExchangeRateService exchangeRates;
+    private final String qrPageUrl;
 
     public PspPaymentService(PaymentRepository payments,
                              MerchantRepository merchants,
                              TransactionTemplate tx,
                              @Value("${bank.payment-form-url}") String paymentFormUrl,
-                             @Value("${bank.payment-ttl}") Duration paymentTtl) {
+                             @Value("${bank.payment-ttl}") Duration paymentTtl,
+                             ExchangeRateService exchangeRates,
+                             @Value("${bank.qr-page-url}") String qrPageUrl) {
         this.payments = payments;
         this.merchants = merchants;
         this.tx = tx;
         this.paymentFormUrl = paymentFormUrl;
         this.paymentTtl = paymentTtl;
+        this.exchangeRates = exchangeRates;
+        this.qrPageUrl = qrPageUrl;
     }
 
     /** created = false when the same MERCHANT_ID + STAN already exists. */
@@ -78,6 +85,10 @@ public class PspPaymentService {
         p.setAmount(request.amount());
         p.setCurrency(request.currency());
         p.setMethod(request.method());
+        if (request.method() == PaymentMethod.QR) {
+            // IPS QR works only in dinars: the bank converts with its own rate (sequence 2, step 6)
+            p.setAmountRsd(exchangeRates.toRsd(request.amount(), request.currency()));
+        }
         p.setStatus(PaymentStatus.CREATED);
         p.setExpiresAt(Instant.now().plus(paymentTtl));
         return payments.saveAndFlush(p);
@@ -94,8 +105,9 @@ public class PspPaymentService {
         return p;
     }
 
-    /** PAYMENT_URL is not stored (ER model): it is the form address + PAYMENT_ID. */
+    /** PAYMENT_URL is not stored (ER model): it is the card form or the QR page address + PAYMENT_ID. */
     private PspPaymentResponse toResponse(Payment p) {
-        return new PspPaymentResponse(p.getPaymentId(), paymentFormUrl + "/" + p.getPaymentId(), p.getExpiresAt());
+        String page = p.getMethod() == PaymentMethod.QR ? qrPageUrl : paymentFormUrl;
+        return new PspPaymentResponse(p.getPaymentId(), page + "/" + p.getPaymentId(), p.getExpiresAt());
     }
 }

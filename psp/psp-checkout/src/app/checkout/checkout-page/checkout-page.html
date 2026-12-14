@@ -4,7 +4,7 @@
     <p class="amount">{{ c.amount | number: '1.2-2' }} {{ c.currency }}</p>
 
     @if (canPay(c)) {
-      <h1>Izaberite način plaćanja</h1>
+      <h1>Choose a payment method</h1>
       <div class="methods">
         @for (m of c.paymentMethods; track m) {
           <button type="button" (click)="choose(m)" [disabled]="busy()">
@@ -12,12 +12,12 @@
           </button>
         }
       </div>
-      <p class="hint">Plaćanje je moguće do {{ c.expiresAt | date: 'HH:mm' }}.</p>
+      <p class="hint">Payment is possible until {{ c.expiresAt | date: 'HH:mm' }}.</p>
     } @else {
       <p class="info">{{ statusMessage(c.status) }}</p>
     }
   } @else if (!error()) {
-    <p>Učitavanje…</p>
+    <p>Loading…</p>
   }
 
   @if (error()) {
