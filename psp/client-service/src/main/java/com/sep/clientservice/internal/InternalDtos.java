@@ -38,7 +38,7 @@ public final class InternalDtos {
     /**
      * Everything the PSP needs to process a payment of a merchant and to notify the client.
      *
-     * @param hmacSecret     signs the status webhook (notification-service)
+     * @param hmacSecret     signs the status webhook; only notification-service gets it, {@code null} for other callers
      * @param paymentMethods active methods with all required settings filled in, with the settings (plug-ins)
      */
     public record MerchantDetails(
