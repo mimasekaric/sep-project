@@ -136,13 +136,15 @@ Each person pairs an app in their own database, so codes are not shared between 
 
 Test cards (the bank stores only an HMAC of the PAN, keyed with `PAN_HMAC_KEY` from `.env`):
 
-| PAN | Expiry | CVV | Result |
-|---|---|---|---|
-| 4242 4242 4242 4242 | 12/28 | 123 | OK |
-| 5555 5555 5555 4444 | 06/29 | 456 | OK |
-| 4111 1111 1111 1111 | 03/27 | 789 | OK |
-| 5200 8282 8282 8210 | 09/28 | 321 | insufficient funds (balance 100 RSD) |
-| 4000 0566 5566 5556 | 01/25 | 654 | expired card |
+| PAN | Holder | Expiry | CVV | Result |
+|---|---|---|---|---|
+| 4242 4242 4242 4242 | MARKO MARKOVIC | 12/28 | 123 | OK |
+| 5555 5555 5555 4444 | JELENA JOVANOVIC | 06/29 | 456 | OK |
+| 4111 1111 1111 1111 | PETAR PETROVIC | 03/27 | 789 | OK |
+| 5200 8282 8282 8210 | ANA ANIC | 09/28 | 321 | insufficient funds (balance 100 RSD) |
+| 4000 0566 5566 5556 | STEFAN ILIC | 01/25 | 654 | expired card |
+
+The bank also checks the holder name (case does not matter), so it must match the card.
 
 The seeded parking orders, PSP transactions and bank payments belong together (same MERCHANT_ORDER_ID, STAN and
 GLOBAL_TRANSACTION_ID), so history and status pages show consistent data.

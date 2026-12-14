@@ -52,6 +52,10 @@ public class PaymentStatusChecker {
                 // PSP is down - stop this round, the next round tries again
                 log.warn("PSP status check failed, will retry: {}", e.getMessage());
                 return;
+            } catch (RuntimeException e) {
+                // a problem with this one order must not stop the check of the other orders
+                log.warn("Status check of order {} failed, will retry: {}", order.getMerchantOrderId(),
+                        e.getMessage());
             }
         }
     }
