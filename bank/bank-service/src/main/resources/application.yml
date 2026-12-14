@@ -69,6 +69,8 @@ bank:
   payment-form-url: ${BANK_PAYMENT_FORM_URL:https://localhost:4203/pay}
   # QR payments (method QR): PAYMENT_URL = <qr-page-url>/<paymentId>, the page with the IPS QR code
   qr-page-url: ${BANK_QR_PAGE_URL:https://localhost:4203/qr}
+  # official NBS middle rates (public API, no key), downloaded at startup and every day at 8:30
+  exchange-rate-url: ${BANK_EXCHANGE_RATE_URL:https://kurs.resenje.org/api/v1/rates/today}
   # one form = one payment, valid for a limited time
   payment-ttl: 10m
   # after paying, the buyer returns to the PSP result page: <psp-return-url>/<paymentId>
