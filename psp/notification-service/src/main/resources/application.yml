@@ -40,11 +40,16 @@ spring:
       bundle: sep
     listener:
       simple:
+        # several consumers, each takes one message at a time: a merchant whose webhook keeps failing (retry below
+        # holds the message up to ~20 min) blocks only one consumer, the other webhooks are still sent
+        concurrency: 5
+        max-concurrency: 10
+        prefetch: 1
         # webhook not delivered (merchant down, non-2xx): try again after 10 s, 30 s, 1.5 min, 4.5 min, 13.5 min,
         # then drop it - the merchant still gets the status with the status check (contracts, section 5)
         retry:
           enabled: true
-          max-attempts: 6
+          max-retries: 5
           initial-interval: 10s
           multiplier: 3
           max-interval: 15m
