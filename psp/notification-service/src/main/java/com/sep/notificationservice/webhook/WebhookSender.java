@@ -15,6 +15,7 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -23,9 +24,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Sends each status event to the merchant as a signed webhook (payment-contracts.md, section 4.2).
  * <p>
- * If the merchant does not answer with 2xx, the method throws and RabbitMQ delivers the message again
- * (spring.rabbitmq.listener.simple.retry in application.yml). After the last try the event is dropped; the
- * merchant still gets the status with the status check (section 5).
+ * If the merchant is down or answers with 5xx, the method throws and RabbitMQ delivers the message again
+ * (spring.rabbitmq.listener.simple.retry in application.yml). A 4xx answer is not retried (it would only repeat).
+ * After the last try the event is dropped; the merchant still gets the status with the status check (section 5).
  */
 @Component
 public class WebhookSender {
@@ -48,6 +49,10 @@ public class WebhookSender {
         String eventId = message.getMessageProperties().getMessageId();
         try {
             send(eventId, jsonMapper.readValue(message.getBody(), StatusEvent.class));
+        } catch (HttpClientErrorException e) {
+            // 4xx: the merchant rejected the webhook (unknown order, bad request...) - sending it again gives the
+            // same answer, so it is dropped; the merchant can still get the status with the status check
+            log.warn("Webhook {} rejected by the merchant ({}), not retried", eventId, e.getStatusCode());
         } catch (RuntimeException e) {
             log.warn("Webhook {} not delivered, will retry: {}", eventId, e.getMessage());
             throw e; // RabbitMQ delivers the message again

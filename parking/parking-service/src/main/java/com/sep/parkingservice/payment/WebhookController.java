@@ -1,5 +1,6 @@
 package com.sep.parkingservice.payment;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -49,7 +51,22 @@ public class WebhookController {
             log.warn("Rejected PSP webhook: invalid signature or too old");
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid signature");
         }
-        PspWebhook webhook = jsonMapper.readValue(rawBody, PspWebhook.class);
+        // a bad body is answered with 400 (not 500), so the PSP knows that sending it again will not help
+        PspWebhook webhook;
+        try {
+            webhook = jsonMapper.readValue(rawBody, PspWebhook.class);
+        } catch (JacksonException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid webhook body");
+        }
+        if (webhook.merchantOrderId() == null || webhook.status() == null || webhook.amount() == null
+                || webhook.currency() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing webhook fields");
+        }
+        try {
+            new BigDecimal(webhook.amount());
+        } catch (NumberFormatException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid amount");
+        }
         paymentResultService.handle(webhook);
     }
 
